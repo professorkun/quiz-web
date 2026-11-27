@@ -1,0 +1,16 @@
+[Unit]
+Description=Qizhai (题斋) NAS server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/disk/qizhai/deploy
+ExecStart=/usr/local/bin/node /mnt/disk/qizhai/deploy/server.mjs
+Environment=PORT=8899
+Environment=HOST=0.0.0.0
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
