@@ -7,10 +7,11 @@
 
 import { SCHEMA_VERSION, type BankContent } from "@quiz/core";
 
+import { computerOrgBank } from "./computerOrgBank";
 import { sqlServerBank } from "./sqlserverBank";
 
 /** 顺序即侧栏与切换器的展示顺序 */
-export const BUILTIN_BANKS: readonly BankContent[] = [sqlServerBank];
+export const BUILTIN_BANKS: readonly BankContent[] = [computerOrgBank, sqlServerBank];
 
 /**
  * 空壳占位题库：仅用于在「尚无题库」时满足 ContextValue.activeBank 的非空类型约束。
