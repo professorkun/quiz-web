@@ -2187,6 +2187,12 @@ textarea.input {
   word-break: break-word;
 }
 
+.rich-text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
 .rich-text pre {
   overflow-x: auto;
   padding: var(--sp-3);
