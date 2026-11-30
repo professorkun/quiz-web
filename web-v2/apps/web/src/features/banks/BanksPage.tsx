@@ -78,9 +78,14 @@ function tagLabel(value: string): string {
   return parts[parts.length - 1] ?? value;
 }
 
-function stemPreview(stem: string, limit = 60): string {
-  const flat = stem.replace(/\s+/g, " ").replace(/[#*`>|-]/g, "").trim();
-  return flat.length <= limit ? flat : `${flat.slice(0, limit)}…`;
+function stemPreview(stem: string, limit = 0): string {
+  const flat = stem
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[#*`>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return limit > 0 && flat.length > limit ? `${flat.slice(0, limit)}…` : flat;
 }
 
 export function BanksPage(): React.ReactElement {

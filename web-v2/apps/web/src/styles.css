@@ -1285,12 +1285,10 @@ textarea.input {
 }
 
 .qrow-stem {
-  display: -webkit-box;
-  overflow: hidden;
   font-size: 14px;
   line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .qrow-meta {

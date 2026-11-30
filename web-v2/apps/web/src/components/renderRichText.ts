@@ -33,10 +33,7 @@ export interface RichTextRenderOptions {
 
 interface PurifyLike {
   sanitize(dirty: string, config: Record<string, unknown>): string;
-  addHook?: (
-    name: string,
-    cb: (node: Element, data: { attrName: string; attrValue: string; keepAttr: boolean }) => void,
-  ) => void;
+  addHook?: (name: string, cb: (node: Element, data: Record<string, unknown>) => void) => void;
 }
 
 const MATH_PREFIX = "QZMATH7f3a";
@@ -49,12 +46,15 @@ const PURIFY_CONFIG: Record<string, unknown> = {
     "p", "br", "strong", "em", "b", "i", "u", "s", "del", "mark",
     "code", "pre", "span", "div", "ul", "ol", "li", "blockquote",
     "h1", "h2", "h3", "h4", "h5", "h6", "hr", "sup", "sub",
-    "table", "thead", "tbody", "tr", "th", "td", "a",
+    "table", "thead", "tbody", "tr", "th", "td", "a", "img",
   ],
-  ALLOWED_ATTR: ["class", "href", "title", "style", "aria-hidden", "aria-label", "role", "target", "rel"],
+  ALLOWED_ATTR: [
+    "class", "href", "title", "style", "aria-hidden", "aria-label", "role", "target", "rel",
+    "src", "alt", "width", "height", "loading", "decoding",
+  ],
   FORBID_TAGS: [
     "script", "style", "iframe", "object", "embed", "form", "input",
-    "textarea", "button", "svg", "math", "link", "meta", "base", "img",
+    "textarea", "button", "svg", "math", "link", "meta", "base",
   ],
   FORBID_ATTR: [
     "onerror", "onload", "onclick", "onmouseover", "onfocus", "onblur",
@@ -84,10 +84,21 @@ function getPurify(win: Window): PurifyLike {
   const purify = typeof factory === "function" ? factory(win) : factory;
   // 第二道防线：即使 URI 白名单将来被放宽，属性值里出现 javascript:/expression()
   // 也直接丢掉整个属性（覆盖 style="background:url(javascript:...)" 这类变体）
-  purify.addHook?.("uponSanitizeAttribute", (_node, data) => {
+  purify.addHook?.("uponSanitizeAttribute", (_node, raw) => {
+    const data = raw as { attrName: string; attrValue: string; keepAttr: boolean };
     if (/javascript\s*:|vbscript\s*:|expression\s*\(/i.test(data.attrValue)) {
       data.keepAttr = false;
     }
+  });
+  // 图片只允许站内相对路径与内嵌位图：题库插图随应用发布，
+  // 外链（http/https/协议相对/file）会让页面产生第三方请求，整节点丢弃。
+  purify.addHook?.("uponSanitizeElement", (node) => {
+    const tag = (node?.nodeName ?? "").toLowerCase();
+    if (tag !== "img") return;
+    const src = (node.getAttribute("src") ?? "").trim();
+    const embedded = /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,/i.test(src);
+    const relative = !/^[a-z][a-z0-9+.-]*:/i.test(src) && !src.startsWith("//");
+    if (!embedded && !relative) node.parentNode?.removeChild(node);
   });
   cached = { win, purify };
   return purify;

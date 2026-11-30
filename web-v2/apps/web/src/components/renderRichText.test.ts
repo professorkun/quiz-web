@@ -28,7 +28,7 @@ const ATTACKS: readonly AttackCase[] = [
   {
     id: "img onerror",
     input: '<img src=x onerror=alert(1)>',
-    forbidden: [/onerror/i, /<img/i],
+    forbidden: [/onerror/i],
   },
   {
     id: "javascript: 链接",
@@ -65,7 +65,12 @@ const ATTACKS: readonly AttackCase[] = [
 function assertSafeDom(html: string): void {
   const container = document.createElement("div");
   container.innerHTML = html;
-  expect(container.querySelectorAll("script, iframe, object, embed, svg, img, form, input").length).toBe(0);
+  expect(container.querySelectorAll("script, iframe, object, embed, svg, form, input").length).toBe(0);
+  for (const image of Array.from(container.querySelectorAll("img"))) {
+    const src = (image.getAttribute("src") ?? "").trim();
+    const embedded = /^data:image\//i.test(src);
+    expect(embedded || !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(src)).toBe(true);
+  }
   for (const element of Array.from(container.querySelectorAll("*"))) {
     for (const attr of Array.from(element.attributes)) {
       expect(attr.name.toLowerCase()).not.toMatch(/^on/);
@@ -183,5 +188,27 @@ describe("安全富文本渲染", () => {
   it("空串与纯文本输入不产生异常", () => {
     expect(renderRichText("", { inline: true })).toBe("");
     expect(renderRichText("普通题干", { inline: true })).toContain("普通题干");
+  });
+
+  it("站内相对路径图片保留，随包发布的题库插图才能显示", () => {
+    const html = renderRichText("![示意图](./banks/computerorg/figt1.png)");
+    expect(html).toContain('<img src="./banks/computerorg/figt1.png"');
+    expect(html).toContain('alt="示意图"');
+  });
+
+  it("外链图片与 data:text/html 被丢弃：页面不产生第三方请求", () => {
+    for (const source of [
+      "![外链](https://example.com/a.png)",
+      "![协议相对](//cdn.example.com/a.png)",
+      "![内联](data:text/html;base64,PHNjcmlwdD4=)",
+      "![file](file:///C:/a.png)",
+    ]) {
+      expect(renderRichText(source), source).not.toContain("<img");
+    }
+  });
+
+  it("data:image 位图允许内嵌", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    expect(renderRichText(`![位图](${png})`)).toContain("<img");
   });
 });

@@ -40,3 +40,6 @@ system-commandline-sentinel-files/
 # - JavaWeb期末题库.html / 题库网页/index.html（旧版发布产物，用于回归对照）
 # - sdk.js / 题库网页/sdk.js（构建生成的运行时兜底）
 # - _build/data.json（迁移对照与数量验收依据）
+
+.convert/imgshots/
+.convert/prof-*
