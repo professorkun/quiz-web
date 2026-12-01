@@ -15,7 +15,14 @@ import { recomputeBank, verifyBank } from "@quiz/data";
 import { useInstallPrompt } from "../../pwa";
 import { isCloudOrigin } from "../../cloud/config";
 import { usePlatform } from "../../platform/PlatformProvider";
-import { IconDownload, IconInstall, IconReview, IconUser } from "../../ui/icons";
+import { NAS_STORAGE } from "../../platform/storageMode";
+import { buildInfoLine } from "../../buildInfo";
+import { IconDownload, IconInstall, IconReview, IconSpark, IconUser } from "../../ui/icons";
+import {
+  type MotionMode,
+  readMotionMode,
+  saveMotionMode,
+} from "../../motionPreference";
 import { AccountCard } from "./AccountCard";
 import { CloudBankCard } from "./CloudBankCard";
 import { ImportExport } from "./ImportExport";
@@ -61,6 +68,52 @@ function groupSessions(attempts: readonly Attempt[]): readonly SessionRow[] {
     });
   }
   return rows.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
+/**
+ * 界面动效开关：系统找不到「减少动态效果」开关时的出口。
+ * 只有用户点了才写 localStorage；进页面只读（A-7 的口径：启动不落任何偏好键）。
+ */
+function MotionCard(): React.ReactElement {
+  const [mode, setMode] = useState<MotionMode>(() => readMotionMode());
+
+  const pick = (next: MotionMode): void => {
+    setMode(next);
+    saveMotionMode(next);
+  };
+
+  return (
+    <section className="card">
+      <h2>
+        <IconSpark size={16} /> 界面动效
+      </h2>
+      <p className="muted">
+        换题滑入、列表逐条出现、对错徽章弹出这些动画，在系统开启「减少动态效果」时会被浏览器关掉。
+        如果你的系统里找不到那个开关，在这里选「始终播放」即可。
+      </p>
+      <div className="chips mt-2">
+        <button
+          type="button"
+          className={mode === "system" ? "chip on" : "chip"}
+          aria-pressed={mode === "system"}
+          onClick={() => pick("system")}
+        >
+          跟随系统
+        </button>
+        <button
+          type="button"
+          className={mode === "full" ? "chip on" : "chip"}
+          aria-pressed={mode === "full"}
+          onClick={() => pick("full")}
+        >
+          始终播放
+        </button>
+      </div>
+      <p className="muted mt-2">
+        当前：{mode === "full" ? "始终播放（忽略系统的减少动态效果）" : "跟随系统"}
+      </p>
+    </section>
+  );
 }
 
 export function MePage(): React.ReactElement {
@@ -151,32 +204,34 @@ export function MePage(): React.ReactElement {
       </header>
 
       <section className="kpis" aria-label="个人数据概览">
-        <div className="kpi">
+        <div className="kpi stagger-item" style={{ "--i": 0 } as React.CSSProperties}>
           <div className="kpi-num">{attempts.length}</div>
           <div className="kpi-label">作答事件</div>
         </div>
-        <div className="kpi">
+        <div className="kpi stagger-item" style={{ "--i": 1 } as React.CSSProperties}>
           <div className="kpi-num">{sessions.length}</div>
           <div className="kpi-label">练习轮次</div>
         </div>
-        <div className="kpi ok">
+        <div className="kpi ok stagger-item" style={{ "--i": 2 } as React.CSSProperties}>
           <div className="kpi-num ok">{firstCorrect}</div>
           <div className="kpi-label">首答即对</div>
         </div>
-        <div className="kpi">
+        <div className="kpi stagger-item" style={{ "--i": 3 } as React.CSSProperties}>
           <div className="kpi-num">{favorites}</div>
           <div className="kpi-label">收藏</div>
         </div>
       </section>
 
-      <section className="group">
-        <h2 className="group-title">
-          <IconUser size={16} />
-          账号
-        </h2>
-        <AccountCard />
-        {isCloudOrigin() ? <CloudBankCard /> : null}
-      </section>
+      {NAS_STORAGE ? null : (
+        <section className="group">
+          <h2 className="group-title">
+            <IconUser size={16} />
+            账号
+          </h2>
+          <AccountCard />
+          {isCloudOrigin() ? <CloudBankCard /> : null}
+        </section>
+      )}
 
       <section className="group">
         <h2 className="group-title">
@@ -257,7 +312,9 @@ export function MePage(): React.ReactElement {
                 <span>{info.writable ? "可正常写入" : `不可写：${info.reason ?? "原因未知"}`}</span>
               </div>
               <p className="muted mt-1">
-                数据按账号保存在这个浏览器的数据库中，换设备请用上面的「导出学习记录」搬运。
+                {NAS_STORAGE
+                  ? "数据保存在这台 NAS 的本地数据库中，换设备或清浏览器缓存都不会丢。"
+                  : "数据按账号保存在这个浏览器的数据库中，换设备请用上面的「导出学习记录」搬运。"}
               </p>
             </>
           )}
@@ -276,6 +333,8 @@ export function MePage(): React.ReactElement {
           <IconInstall size={16} />
           应用
         </h2>
+
+        <MotionCard />
 
         <section className="card">
           <h2>安装到桌面 · 离线可用</h2>
@@ -299,8 +358,8 @@ export function MePage(): React.ReactElement {
         <section className="card muted">
           <h2>关于</h2>
           <p className="muted">
-            题斋 V2.1 · 数据本地优先，六题型练习 + 模考 + 错题复习闭环。后续增强项（编辑器、AI
-            讲题等）见 S7 路线。
+            {buildInfoLine()} · 数据本地优先，六题型练习 + 模考 + 错题复习闭环。后续增强项（编辑器、
+            AI 讲题等）见 S7 路线。
           </p>
         </section>
       </section>

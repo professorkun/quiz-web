@@ -30,7 +30,7 @@ export default function MultipleChoiceRenderer(props: RendererProps): React.Reac
         locked={props.locked}
         readOnly={props.preview === true}
         reveal={revealing}
-        correctIds={revealing ? q.answer : []}
+        correctIds={props.locked || revealing ? q.answer : []}
         onToggle={toggle}
       />
       <Explanation text={q.explanation} open={revealing} />

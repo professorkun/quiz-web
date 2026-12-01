@@ -24,7 +24,7 @@ export default function SingleChoiceRenderer(props: RendererProps): React.ReactE
         locked={props.locked}
         readOnly={props.preview === true}
         reveal={revealing}
-        correctIds={revealing ? [q.answer] : []}
+        correctIds={props.locked || revealing ? [q.answer] : []}
         onToggle={(optionId) => props.onChange(optionId)}
       />
       <Explanation text={q.explanation} open={revealing} />

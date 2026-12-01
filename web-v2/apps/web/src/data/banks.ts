@@ -1,17 +1,19 @@
 /**
  * 内置题库注册表。
  *
- * 预置题库在这里注册，随应用一起编译、无需导入即可使用；
+ * 公开仓库里不放任何题库内容：题库分两种来源。
+ * - 个人题库：只在本机个人层目录里，由 scripts/generate-personal-banks.mjs
+ *   在构建期生成，经虚拟模块 virtual:personal-banks 注入（仅 NAS 个人版启用）。
+ * - 公开题库：将来要公开分发时，在这里直接 import 并加入 BUILTIN_BANKS。
+ *
  * 用户仍可通过「我的 → 数据导入导出」导入其它题库包，导入后自动持久化到本机。
  */
 
 import { SCHEMA_VERSION, type BankContent } from "@quiz/core";
-
-import { computerOrgBank } from "./computerOrgBank";
-import { sqlServerBank } from "./sqlserverBank";
+import { PERSONAL_BANKS } from "virtual:personal-banks";
 
 /** 顺序即侧栏与切换器的展示顺序 */
-export const BUILTIN_BANKS: readonly BankContent[] = [computerOrgBank, sqlServerBank];
+export const BUILTIN_BANKS: readonly BankContent[] = [...PERSONAL_BANKS];
 
 /**
  * 空壳占位题库：仅用于在「尚无题库」时满足 ContextValue.activeBank 的非空类型约束。

@@ -191,8 +191,8 @@ describe("安全富文本渲染", () => {
   });
 
   it("站内相对路径图片保留，随包发布的题库插图才能显示", () => {
-    const html = renderRichText("![示意图](./banks/computerorg/figt1.png)");
-    expect(html).toContain('<img src="./banks/computerorg/figt1.png"');
+    const html = renderRichText("![示意图](./banks/demo/fig1.png)");
+    expect(html).toContain('<img src="./banks/demo/fig1.png"');
     expect(html).toContain('alt="示意图"');
   });
 

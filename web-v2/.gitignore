@@ -1,6 +1,16 @@
 node_modules/
 dist/
+dist-nas/
+dist-cloud/
 deploy-site/
+deploy-site.bak/
 *.tsbuildinfo
 .vite/
 coverage/
+
+# 个人层注入产物（构建期生成，不入库）
+apps/web/src/data/personalBanks.generated/
+apps/web/public/banks/
+
+# 个人运维信息（局域网 / Tailscale 地址）
+nas/README.local.md

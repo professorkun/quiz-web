@@ -2,6 +2,12 @@
 
 > 本工作区的常驻指令。项目自身的构建、测试和目录约定以根目录 `README.md` 与各子目录说明为准，本文件不复制它们。
 
+## 硬约束（每次改代码都适用，正文见 `docs/工程规则.md`）
+
+- **过质量门才能合、才能发**：`cd web-v2 && pnpm verify`（边界 + 扩展点 + 颜色令牌 + 构建 + 测试）必须退出码 0。跑不过就停下报告，不改检查脚本让它变绿。
+- **新依赖必须写 ADR**：在 `web-v2/docs/` 下按现有命名新建一份 `ADR-NNNN-<主题>.md`（参照 `ADR-0007-passages-cloze.md`），写清为什么不用现成方案、开源协议能否商用、不选它会怎样。没有 ADR 的新依赖，Review 直接打回。
+- **验收必须带证据**：改完在 `web-v2/docs/acceptance.md` 记一条——操作路径、可复核产物（截图 / 命令输出 / 测试名）、未验证项。没有证据的「已完成」不算完成。
+
 ## 交付物归档（F:\001\归档）
 
 - 任务完成后的交付物（报告、方案、成品文件、结果数据、可复用脚本、网页成品）写到 F:\001\归档\项目\题斋\ 下已有分类目录，不在工作目录根新开交付文件。
@@ -25,14 +31,23 @@
 - 题库、题目解析、错题与踩坑结论，任务收尾按上文写回口径进 `F:\wiki`；本目录内不建第二套知识库或日志。
 - 动代码前先读 `README.md` 和相关子目录说明，按现有结构改，不新建平行目录。
 
+## 两个版本、两条发布线
+
+- `main` 是共享主线，功能代码只写一遍；`personal/nas`（NAS 个人版）与 `public/cloud`（WorkBuddy 云公开版）是两条长期发布分支。
+- 合并单向 main → 发布分支，发布分支不回灌 main；两条发布脚本都检查当前分支，不符即退出。
+- 个人题库、个人环境与内网地址只在个人层 `<PERSONAL_LAYER_DIR>`（本机私有 git，不推远端），不进公开仓库、不进云版产物。
+- 构建变体：`pnpm build:nas` → `apps/web/dist-nas`；`pnpm build:cloud` → `apps/web/dist-cloud`；两个产物目录互不重叠。
+- 发布前必须过 `pnpm preflight:nas` / `pnpm preflight:cloud`（分支、工作区、产物、个人数据扫描）。
+- 方案全文见本机工作区 `web-v2/docs/双版本发布方案.md`（含个人环境信息，不入库）。
+
 ## NAS 部署（web-v2/nas）
 
-- 个人自用无登录版：部署到 NAS `/mnt/disk/qizhai`，数据在 `deploy/data/qizhai.db`（SQLite，本地）。
+- 个人自用无登录版：**在 `personal/nas` 分支发布**；部署到 NAS `/mnt/disk/qizhai`，数据在 `deploy/data/qizhai.db`（SQLite，本地）。
 - 改完代码后在 `F:\001\刷题\web-v2` 执行完整流程：
-  - 质量门：`pnpm -r build`、`pnpm -r --if-present typecheck`、`pnpm -r --if-present test`；
-  - 一键发布：`bash nas/release.sh mynas`（包含质量门 + `VITE_STORAGE_MODE=nas` 构建 + 上传 + 重启 + `/api/health` 自检 + NAS git 自动提交）；
+  - 质量门：`pnpm verify`（等价于 `check:boundaries` + `check:extension` + `check:tokens` + `build` + `test`），不再分开跑三段；
+  - 一键发布：`bash nas/release.sh mynas`（分支护栏 + 工作区干净检查 + `pnpm verify` + 备份 `deploy/data/qizhai.db` 到 `backups/` + `pnpm build:nas` 构建 + 上传 + 重启 + `/api/health` 自检 + NAS git 自动提交）；
   - 验收：`/api/health` ok、首页 200、`deploy/data/qizhai.db` 仍在且数据未丢。
-- 前端必须带 `VITE_STORAGE_MODE=nas` 构建；普通构建是登录版，禁止部署到 NAS。
+- 前端必须带 `VITE_STORAGE_MODE=nas` 构建（`pnpm build:nas` 负责）；普通构建是登录版，禁止部署到 NAS。
 - 不把登录、账号、云同步重新引入 NAS 模式；NAS 数据只落本地 SQLite。
 - 回档：NAS 上 `/mnt/disk/qizhai` 是 git 仓库，`git checkout <commit> -- deploy` 后重启 `qizhai.service`（详见 `web-v2/nas/README.md`）。
 - 任何一步失败就停下并报告失败点，不手工绕过。

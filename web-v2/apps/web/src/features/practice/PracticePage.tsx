@@ -10,7 +10,7 @@
  * 方便 S4 换成注入时钟后做时间旅行测试。
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
   buildAttempt,
@@ -39,6 +39,7 @@ import {
 } from "@quiz/core";
 import { computeProgress } from "@quiz/data";
 
+import { QuestionStem } from "../../components/QuestionStem";
 import { RichText } from "../../components/RichText";
 import { usePlatform } from "../../platform/PlatformProvider";
 import { getRenderer } from "../../renderers";
@@ -66,6 +67,18 @@ function newSeed(): number {
 const round = (value: number): number => Math.round(value * 100) / 100;
 const chip = (on: boolean): string => (on ? "chip on" : "chip");
 
+/** 答对后停留多久自动进下一题（毫秒）。默认关闭：想回看解析的人不该被系统抢走题目 */
+const AUTO_NEXT_MS = 1500;
+const AUTO_NEXT_KEY = "quiz:practice:auto-next";
+
+function readAutoNext(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(AUTO_NEXT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 type SessionMode = "practice" | "review";
 
 const MODE_LABEL: Record<SessionMode, string> = { practice: "练习", review: "复习" };
@@ -82,8 +95,13 @@ export function PracticePage(): React.ReactElement {
   const [notices, setNotices] = useState<readonly string[]>([]);
   const [favorite, setFavorite] = useState(false);
   const [ready, setReady] = useState(false);
+  const [autoNext, setAutoNext] = useState<boolean>(readAutoNext);
   const questionStart = useRef<number>(Date.now());
   const submitting = useRef(false);
+  // 题目切换方向：cursor 变小就当"上一题"，否则"下一题"，供卡片选入场动画
+  const prevCursor = useRef(0);
+  const [navDir, setNavDir] = useState<"next" | "prev">("next");
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
 
   // 进页面：读设置 + 恢复会话快照（快照按题库分开存，不会串库）
   useEffect(() => {
@@ -133,6 +151,13 @@ export function PracticePage(): React.ReactElement {
     void platform.sessionSnapshots.save(bankId, serializeSession(session));
   }, [platform, bankId, session, ready]);
 
+  // 布局阶段就定方向，避免卡片先用旧方向播完入场动画
+  useLayoutEffect(() => {
+    const cursor = session === null ? 0 : session.cursor;
+    setNavDir(cursor < prevCursor.current ? "prev" : "next");
+    prevCursor.current = cursor;
+  }, [session]);
+
   // 换题就重置计时器——"本题耗时"从看清题干那一刻算起
   const currentId = session === null ? undefined : currentQuestionId(session);
   useEffect(() => {
@@ -146,6 +171,21 @@ export function PracticePage(): React.ReactElement {
       cancelled = true;
     };
   }, [platform, bankId, currentId, version]);
+
+  // 答对了就停一下再自动进下一题：读题时不用摸按钮，答错则停在原地看解析。
+  // 主观题（correct === null）永远不自动跳——它要自评。
+  useEffect(() => {
+    if (!autoNext || session === null) return;
+    const id = currentQuestionId(session);
+    if (id === undefined) return;
+    const g = session.grades[id];
+    if (g === undefined || g.correct !== true) return;
+    if (session.cursor >= session.questionIds.length - 1) return;
+    const timer = globalThis.setTimeout(() => {
+      setSession((prev) => (prev === null ? prev : goNext(prev, nowIso())));
+    }, AUTO_NEXT_MS);
+    return () => globalThis.clearTimeout(timer);
+  }, [autoNext, session]);
 
   const saveSettings = async (next: PracticeSettings): Promise<void> => {
     setSettings(next);
@@ -237,6 +277,10 @@ export function PracticePage(): React.ReactElement {
       const submittedAt = nowIso();
       const next = submitCurrent(session, activeBank.questions, submittedAt);
       setSession(next);
+      // 结论条已在吸顶页头里；长题干把详细反馈推出视野时，再把它拉回屏幕中央
+      globalThis.setTimeout(() => {
+        feedbackRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      }, 60);
 
       const grade = next.grades[questionId];
       if (grade === undefined) return;
@@ -507,6 +551,29 @@ export function PracticePage(): React.ReactElement {
               模考（去模考页）
             </button>
           </div>
+
+          <h2 className="mt-4">反馈</h2>
+          <div className="chips">
+            <button
+              type="button"
+              className={chip(autoNext)}
+              aria-pressed={autoNext}
+              onClick={() => {
+                const next = !autoNext;
+                setAutoNext(next);
+                try {
+                  globalThis.localStorage?.setItem(AUTO_NEXT_KEY, next ? "1" : "0");
+                } catch {
+                  /* 隐私模式存不了：只保留本次会话的偏好 */
+                }
+              }}
+            >
+              答对自动下一题（{AUTO_NEXT_MS / 1000}s）
+            </button>
+          </div>
+          <p className="muted mt-2">
+            默认关闭。开启后答对会停 1.5 秒再跳；答错和主观题不跳，跳走也能用「上一题」回看。
+          </p>
         </section>
 
         <div className="setup-bar">
@@ -548,7 +615,6 @@ export function PracticePage(): React.ReactElement {
 
   const grade = session.grades[questionId];
   const Renderer = getRenderer(question.type);
-  const stemInRenderer = getQuestionType(question.type).stemInRenderer;
   const done = counts.unseen === 0 && counts.right + counts.wrong + counts.self > 0;
   const progressPercent = ((session.cursor + 1) / session.questionIds.length) * 100;
 
@@ -596,12 +662,8 @@ export function PracticePage(): React.ReactElement {
         ) : null}
       </header>
 
-      <section className="card motion-question" key={questionId} data-question-id={questionId}>
-        {stemInRenderer ? null : (
-          <div className="stem">
-            <RichText text={question.stem} />
-          </div>
-        )}
+      <section className="card motion-question" key={questionId} data-question-id={questionId} data-dir={navDir}>
+        <QuestionStem question={question} />
 
         <Renderer
           question={question}
@@ -619,7 +681,7 @@ export function PracticePage(): React.ReactElement {
           }
         />
 
-        <div className="feedback-slot practice-feedback" aria-live="polite">
+        <div className="feedback-slot practice-feedback" ref={feedbackRef} aria-live="polite">
           {grade === undefined ? null : (
             <div className={`feedback ${grade.correct === null ? "self" : grade.correct ? "ok" : "no"}`}>
               {grade.correct === null ? (

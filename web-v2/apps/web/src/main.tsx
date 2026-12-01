@@ -6,5 +6,9 @@ import "./styles/motion.css";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { applyMotionMode, readMotionMode } from "./motionPreference";
+
+// 首屏就把动效偏好挂到 <html> 上，避免 reduce 用户先看到一帧无动画再切换
+applyMotionMode(readMotionMode());
 
 createRoot(document.getElementById("root")!).render(<App />);

@@ -48,6 +48,9 @@ self.addEventListener("fetch", (event) => {
   }
   if (url.origin !== self.location.origin) return;
 
+  // API 请求必须直达网络：数据每次都要最新，不能被静态缓存命中
+  if (url.pathname.startsWith("/api/")) return;
+
   // 导航：网络优先 + 回填；断网回退到缓存的入口页
   if (req.mode === "navigate") {
     event.respondWith(

@@ -27,15 +27,33 @@
   animation: motion-page-in var(--d-emphasis) var(--ease-out);
 }
 
-/* 题目切换：高频（120ms），只动透明度，避免题干位移干扰阅读 */
+/* 题目切换：高频（120ms）。方向感靠 10px 横移 + 透明度，位移小于一行行高，不干扰读题 */
 @keyframes motion-question-in {
   from { opacity: 0.55; }
   to { opacity: 1; }
 }
 
+@keyframes motion-question-in-next {
+  from { opacity: 0.6; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes motion-question-in-prev {
+  from { opacity: 0.6; transform: translateX(-10px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* 档位：高频 */
 .motion-question {
   animation: motion-question-in var(--d-fast) var(--ease-out);
+}
+
+.motion-question[data-dir="next"] {
+  animation-name: motion-question-in-next;
+}
+
+.motion-question[data-dir="prev"] {
+  animation-name: motion-question-in-prev;
 }
 
 /* 答案展开：高频（160ms），从上方 2px 落下 */
@@ -169,11 +187,79 @@
 .q-preview{animation:preview-in var(--d-base) var(--ease-out)}
 @media (max-width:860px){.q-preview{--pv:translateY(8px)}}
 
+/* 列表入场：每项错开 32ms，最多叠加 8 项（--i 由 JSX 传入序号，缺省 0） */
+@keyframes motion-stagger-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 档位：高频 */
+.stagger-item {
+  animation: motion-stagger-in var(--d-base) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 32ms);
+}
+
+/* 对错徽章：提交后弹入一次，让"我选的"和"标准答案"晚半拍出现 */
+@keyframes mark-pop {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 档位：高频 */
+.optbtn .mark,
+.tfb .mark {
+  animation: mark-pop var(--d-fast) var(--ease-out);
+}
+
+/* 选错的项轻轻晃一下：2px 两下，只播一次，不影响布局 */
+@keyframes wrong-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2px); }
+  60% { transform: translateX(2px); }
+}
+
+/* 档位：高频 */
+.optbtn.no.sel {
+  animation: wrong-shake var(--d-fast) var(--ease-out) 1;
+}
+
+/* 用户系统开了「减少动态效果」时的降级：
+   去掉位移、缩放、循环和抖动，只留纯淡入。纯透明度变化不会引起前庭不适，
+   但能让"换题了 / 新内容出现了"被看见。完全关掉会让界面像硬切
+   （2026-11-27 实测：Windows 关掉动画后整页无过渡，用户以为样式没生效）。 */
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  /* 「我的 → 界面动效 → 始终播放」会给 <html> 打 data-motion="full"，
+     这里的 :root:not(...) 前缀让整块降级失效（见 motionPreference.ts）。 */
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
     animation: none !important;
     transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* 状态变化类：只保留淡入，不位移、不缩放、不循环、不抖动 */
+  :root:not([data-motion="full"]) .motion-page,
+  :root:not([data-motion="full"]) .motion-question,
+  :root:not([data-motion="full"]) .stagger-item,
+  :root:not([data-motion="full"]) .feedback {
+    animation: motion-fade-in var(--d-base) linear both !important;
+  }
+
+  /* 路由加载骨架：不脉动，但淡入，免得"点了没反应" */
+  :root:not([data-motion="full"]) .route-loading {
+    animation: motion-fade-in var(--d-base) linear both !important;
+  }
+
+  /* 徽章弹入与选错晃动属于装饰，reduce 下直接出现 */
+  :root:not([data-motion="full"]) .optbtn .mark,
+  :root:not([data-motion="full"]) .tfb .mark,
+  :root:not([data-motion="full"]) .optbtn.no.sel {
+    animation: none !important;
   }
 }

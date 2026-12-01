@@ -1,15 +1,16 @@
+import { fileURLToPath } from "node:url";
+
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-/**
- * `base: "./"` 是刻意的：构建产物不依赖任何 CDN / 云端，
- * 放在任意静态目录（含离线本地服务）都能跑，满足 S2「无云依赖、断网可练习」。
- */
+import { personalBanksPlugin } from "./vite-plugins/personal-banks";
+
+// base 刻意用相对路径：产物不依赖 CDN，放到任意静态目录都能跑。
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), personalBanksPlugin(fileURLToPath(new URL(".", import.meta.url)))],
   base: "./",
   build: {
-    outDir: "dist",
+    outDir: process.env.VITE_BUILD_OUT_DIR || "dist",
     emptyOutDir: true,
   },
 });

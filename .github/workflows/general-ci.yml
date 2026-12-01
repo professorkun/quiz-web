@@ -13,7 +13,7 @@ name: general-ci
 
 on:
   push:
-    branches: [main, general-dev, integrate/s7-e8, chore/s6-closeout]
+    branches: [main, general-dev, integrate/s7-e8, chore/s6-closeout, personal/nas, public/cloud]
   pull_request:
     branches: [main, general-dev, integrate/s7-e8]
   workflow_dispatch:

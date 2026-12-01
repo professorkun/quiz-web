@@ -46,6 +46,7 @@ import {
 } from "@quiz/core";
 import { computeProgress } from "@quiz/data";
 
+import { QuestionStem } from "../../components/QuestionStem";
 import { RichText } from "../../components/RichText";
 import { usePlatform } from "../../platform/PlatformProvider";
 import { getRenderer } from "../../renderers";
@@ -363,8 +364,7 @@ export function ExamPage(): React.ReactElement {
     }
 
     const Renderer = getRenderer(question.type);
-    const stemInRenderer = getQuestionType(question.type).stemInRenderer;
-    const urgent = remaining !== null && remaining <= 5 * 60 * 1000;
+      const urgent = remaining !== null && remaining <= 5 * 60 * 1000;
 
     // 共享材料（R4-2）：同一篇材料在整卷只渲染一次（挂在第一道引用它的题上）
     const passage = passageForCurrent(
@@ -446,11 +446,7 @@ export function ExamPage(): React.ReactElement {
         </header>
 
         <section className="card" data-question-id={questionId}>
-          {stemInRenderer ? null : (
-            <div className="stem">
-              <RichText text={question.stem} />
-            </div>
-          )}
+          <QuestionStem question={question} />
 
           <Renderer
             question={question}

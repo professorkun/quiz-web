@@ -17,6 +17,14 @@ export interface KeyValueStore {
   delete(key: string): Promise<void>;
   /** 传 prefix 时只返回该前缀的键；不传返回全部 */
   keys(prefix?: string): Promise<readonly string[]>;
+  /**
+   * 一次拿回该前缀下所有键值（2026-11-28 加）。
+   *
+   * 为什么要有：NAS 模式下每个 get 是一次 HTTP 往返，仓储里
+   * 「keys(prefix) 再逐条 get」的方式在跨网时会把一次切页拖成几十次往返。
+   * 实现给不出就留空（可选），仓储层会自动退回 keys + get。
+   */
+  listByPrefix?(prefix: string): Promise<ReadonlyMap<string, string>>;
   clear(): Promise<void>;
   /** 已占用字节数的估算；实现给不出就返回 null（不编数字） */
   usageBytes(): Promise<number | null>;
@@ -55,6 +63,12 @@ export class MemoryKeyValueStore implements KeyValueStore {
   async keys(prefix?: string): Promise<readonly string[]> {
     const all = [...this.data.keys()];
     return prefix === undefined ? all : all.filter((k) => k.startsWith(prefix));
+  }
+
+  async listByPrefix(prefix: string): Promise<ReadonlyMap<string, string>> {
+    const out = new Map<string, string>();
+    for (const [key, value] of this.data) if (key.startsWith(prefix)) out.set(key, value);
+    return out;
   }
 
   async clear(): Promise<void> {

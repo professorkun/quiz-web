@@ -23,21 +23,38 @@
   --c-text-2: #45413a;
   --c-text-3: #726d62;
 
-  --c-ok: #2e6b52;
-  --c-ok-bg: #edf4ef;
-  --c-ok-line: #c9ded3;
-  --c-bad: #8e2f2a;
-  --c-bad-bg: #f8edeb;
-  --c-bad-line: #e7c9c4;
-  --c-warn: #8a5a00;
-  --c-warn-bg: #fbf3e0;
-  --c-warn-line: #e8d5a8;
+  /* 对错色（2026-11-27 重调）：暖纸面能落住的苔绿与赭红。
+     底和线都改用 alpha 叠色，随所在纸面走，不再是一块贴上去的冷调色块；
+     实心只留小面积（字母格、徽章），用 -strong 深一档。
+     实测对比：绿字对 10% 叠色底 5.40:1、红字对 10% 叠色底 6.29:1，白字对实心 6.22 / 7.34，均过 AA。 */
+  --c-ok: #44663c;
+  --c-ok-strong: #35522f;
+  --c-ok-bg: rgba(68, 102, 60, 0.1);
+  --c-ok-bg-2: rgba(68, 102, 60, 0.18);
+  --c-ok-line: rgba(68, 102, 60, 0.3);
+  --c-bad: #8a3a2c;
+  --c-bad-strong: #6f2b20;
+  --c-bad-bg: rgba(138, 58, 44, 0.1);
+  --c-bad-bg-2: rgba(138, 58, 44, 0.18);
+  --c-bad-line: rgba(138, 58, 44, 0.3);
+  --c-warn: #7a5200;
+  --c-warn-bg: rgba(138, 90, 0, 0.1);
+  --c-warn-line: rgba(138, 90, 0, 0.28);
   --c-accent: #8a6a2f;
   --c-vermilion: #b4452f;
   --c-vermilion-soft: #f6e9e4;
   --c-vermilion-line: #ebd3cb;
   --c-on-brand: #fcf9f2;
   --c-overlay: rgba(27, 26, 23, 0.42);
+
+  /* 焦点环 / 校验环 / 反色提示条 / 骨架高光 / 视频底：只在组件里以 var() 出现 */
+  --c-focus-ring: rgba(180, 69, 47, 0.18);
+  --c-invalid-ring: rgba(142, 47, 42, 0.12);
+  --c-toast-bg: #1b1a17;
+  --c-toast-text: #fcf9f2;
+  --c-toast-action: #e6dcc6;
+  --c-skeleton-shine: rgba(255, 252, 245, 0.75);
+  --c-video-bg: #000000;
 
   /* 旧变量别名（兼容现有页面类） */
   --bg: var(--c-bg);
@@ -84,7 +101,8 @@
   --r-full: 999px;
 
   /* 1.5 阴影：只有卡片与浮层两档 */
-  --sh-card: 0 1px 2px rgba(27, 26, 23, 0.05);
+  --sh-card: 0 1px 2px rgba(27, 26, 23, 0.05), 0 10px 28px -18px rgba(27, 26, 23, 0.18);
+  --sh-card-hover: 0 2px 4px rgba(27, 26, 23, 0.06), 0 16px 36px -16px rgba(27, 26, 23, 0.22);
   --sh-overlay: 0 12px 32px rgba(27, 26, 23, 0.18);
 
   /* 1.6 动效：档位令牌统一在 styles/motion.css，这里只保留旧缓动别名 */
@@ -464,12 +482,12 @@ pre {
 .input:focus-visible {
   outline: none;
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgba(180, 69, 47, 0.18);
+  box-shadow: 0 0 0 3px var(--c-focus-ring);
 }
 
 .input[aria-invalid="true"] {
   border-color: var(--c-bad);
-  box-shadow: 0 0 0 3px rgba(142, 47, 42, 0.12);
+  box-shadow: 0 0 0 3px var(--c-invalid-ring);
 }
 
 .input::placeholder {
@@ -522,9 +540,9 @@ textarea.input {
 }
 
 .card.clickable:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: var(--c-line-strong);
-  box-shadow: 0 6px 16px rgba(27, 26, 23, 0.1);
+  box-shadow: var(--sh-card-hover);
 }
 
 /* 3.6 徽标 */
@@ -632,7 +650,8 @@ textarea.input {
   text-align: right;
 }
 
-/* 3.9 反馈条 */
+/* 3.9 反馈条：题下的分数说明，安静的一行。
+   颜色只落在左侧细条和图标上，底与字走纸的色阶，不与上面的结论条抢眼 */
 .feedback {
   position: relative;
   display: flex;
@@ -641,17 +660,34 @@ textarea.input {
   min-height: 44px;
   margin-top: var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--c-line);
   border-left: 3px solid var(--c-line-strong);
   border-radius: var(--r-10);
   background: var(--c-surface-2);
   color: var(--c-text-2);
   font-size: 14px;
-  animation: feedback-in var(--d-base) var(--ease);
+  animation: feedback-in var(--d-base) var(--ease-out);
 }
 
-.feedback.ok { border-left-color: var(--c-ok); background: var(--c-ok-bg); color: var(--c-ok); }
-.feedback.no { border-left-color: var(--c-bad); background: var(--c-bad-bg); color: var(--c-bad); }
-.feedback.self { border-left-color: var(--c-accent); background: var(--c-warn-bg); color: var(--c-warn); }
+.feedback.ok {
+  border-left-color: var(--c-ok);
+  background: var(--c-ok-bg);
+  color: var(--c-ok-strong);
+  font-weight: 600;
+}
+
+.feedback.no {
+  border-left-color: var(--c-bad);
+  background: var(--c-bad-bg);
+  color: var(--c-bad-strong);
+  font-weight: 600;
+}
+
+.feedback.self {
+  border-left-color: var(--c-accent);
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
 
 /* 反馈条出现前后预留同高，页面不跳 */
 .feedback-slot {
@@ -702,8 +738,8 @@ textarea.input {
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--c-line-strong);
   border-radius: var(--r-10);
-  background: #1b1a17;
-  color: #fcf9f2;
+  background: var(--c-toast-bg);
+  color: var(--c-toast-text);
   box-shadow: var(--sh-overlay);
   font-size: var(--fs-sm);
   transform: translateX(-50%);
@@ -711,7 +747,7 @@ textarea.input {
 }
 
 .toast .btn.ghost {
-  color: #e6dcc6;
+  color: var(--c-toast-action);
 }
 
 @keyframes toast-in {
@@ -764,12 +800,20 @@ textarea.input {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 252, 245, 0.75), transparent);
+  background: linear-gradient(90deg, transparent, var(--c-skeleton-shine), transparent);
   animation: shimmer calc(var(--d-slow) * 4) infinite;
 }
 
 .skeleton.w-60 { width: 60%; }
 .skeleton.w-80 { width: 80%; }
+
+/* 路由分包加载占位（ui/RouteLoading.tsx）：标题位比正文行高，别用正文的 14px */
+.skeleton.tall { height: 22px; }
+
+/* 骨架整体淡入：减少动态效果下也保留（纯透明度不进降级白名单会硬切） */
+@media (prefers-reduced-motion: no-preference) {
+  .route-loading { animation: motion-fade-in var(--d-base) var(--ease-out) both; }
+}
 
 @keyframes shimmer {
   to { transform: translateX(100%); }
@@ -956,7 +1000,21 @@ textarea.input {
 }
 
 .page-head h1 {
+  position: relative;
+  padding-left: var(--sp-3);
   margin-bottom: 2px;
+}
+
+/* 版式锚点：和 KPI 左条、导航竖条同一套语言，墨色 3px 短竖线 */
+.page-head h1::before {
+  content: "";
+  position: absolute;
+  top: 0.18em;
+  bottom: 0.18em;
+  left: 0;
+  width: 3px;
+  border-radius: var(--r-full);
+  background: var(--c-brand);
 }
 
 .page-head .muted {
@@ -990,6 +1048,18 @@ textarea.input {
   background: var(--c-surface);
   box-shadow: var(--sh-card);
   overflow: hidden;
+}
+
+/* 卡片浮起：只在可悬浮的指针设备上抬 2px，触屏不加，免得点按后卡在 hover 态 */
+.kpi {
+  transition: transform var(--d-base) var(--ease-out), box-shadow var(--d-base) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sh-card-hover);
+  }
 }
 
 /* 左侧 3px 状态条：默认透明，按语义着色 */
@@ -1361,12 +1431,20 @@ textarea.input {
 
 .opts {
   display: grid;
+  /* minmax(0,1fr)：长选项 + 不换行的徽章不许把列撑宽，否则手机上整页横向溢出 */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-2);
+}
+
+.optbtn .txt {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .optbtn {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-3);
   width: 100%;
   min-height: 48px;
@@ -1376,8 +1454,9 @@ textarea.input {
   background: var(--c-surface);
   color: var(--c-text);
   text-align: left;
-  transition: border-color var(--d-fast) var(--ease), background-color var(--d-fast) var(--ease),
-    transform var(--d-press) var(--ease);
+  transition: border-color var(--d-base) var(--ease-out), background-color var(--d-base) var(--ease-out),
+    box-shadow var(--d-base) var(--ease-out), color var(--d-base) var(--ease-out),
+    transform var(--d-press) var(--ease-out);
 }
 
 .optbtn:hover:not(:disabled) {
@@ -1411,14 +1490,86 @@ textarea.input {
 }
 
 .optbtn.ok {
-  border-color: var(--c-ok);
+  border-color: var(--c-ok-line);
   background: var(--c-ok-bg);
 }
 
+/* 字母格实心：一眼看出「B 是正确答案」，颜色只压在这 24px 上 */
+.optbtn.ok .k {
+  background: var(--c-ok);
+  color: var(--c-on-brand);
+}
+
 .optbtn.no {
-  border-color: var(--c-bad);
+  border-color: var(--c-bad-line);
   background: var(--c-bad-bg);
 }
+
+.optbtn.no .k {
+  background: var(--c-bad);
+  color: var(--c-on-brand);
+}
+
+/* 自己选中的项：边框满色加粗、叠色加深一档、字母格反白。
+   「你选的」用满格边框，「标准答案」用细线，两个强度不会混 */
+.optbtn.ok.sel,
+.optbtn.no.sel {
+  border-width: 2px;
+  font-weight: 600;
+}
+
+.optbtn.ok.sel { border-color: var(--c-ok); background: var(--c-ok-bg-2); }
+.optbtn.no.sel { border-color: var(--c-bad); background: var(--c-bad-bg-2); }
+
+.optbtn.ok.sel .k,
+.optbtn.no.sel .k {
+  background: var(--c-surface);
+}
+
+.optbtn.ok.sel .k { color: var(--c-ok); }
+.optbtn.no.sel .k { color: var(--c-bad); }
+
+/* 选项里的徽章做成 pill：实心 = 你选的，描边 = 标准答案。
+   只加在选项/判断题上，填空题的"答案：xxx"仍保持小字，不抢眼 */
+.optbtn .mark,
+.tfb .mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: var(--r-full);
+  background: var(--c-surface);
+  color: var(--c-text-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.optbtn.ok.sel .mark { background: var(--c-ok-strong); color: var(--c-on-brand); }
+.optbtn.no.sel .mark { background: var(--c-bad-strong); color: var(--c-on-brand); }
+
+.tfb .mark { margin-left: 0; }
+
+.tfb.ok.sel .mark { background: var(--c-ok-strong); color: var(--c-on-brand); }
+.tfb.no.sel .mark { background: var(--c-bad-strong); color: var(--c-on-brand); }
+
+.optbtn.ok:not(.sel) .mark,
+.tfb.ok:not(.sel) .mark {
+  box-shadow: inset 0 0 0 1px var(--c-ok-line);
+  background: var(--c-surface);
+  color: var(--c-ok);
+}
+
+.opt-tick {
+  flex: 0 0 auto;
+  color: var(--c-brand);
+  font-weight: 700;
+}
+
+.optbtn.ok .opt-tick { color: var(--c-ok); }
+.optbtn.no .opt-tick { color: var(--c-bad); }
 
 /* 提交后其余选项降为 60% 透明 */
 .optbtn.dis:not(.ok):not(.no) {
@@ -1426,26 +1577,62 @@ textarea.input {
 }
 
 .tf {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-2);
 }
 
 .tfb {
-  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--sp-1);
+  min-width: 0;
   min-height: 48px;
   padding: var(--sp-3);
   border: 1px solid var(--c-line-strong);
   border-radius: var(--r-10);
   background: var(--c-surface);
   text-align: center;
-  transition: border-color var(--d-fast) var(--ease), background-color var(--d-fast) var(--ease);
+  transition: border-color var(--d-base) var(--ease-out), background-color var(--d-base) var(--ease-out),
+    box-shadow var(--d-base) var(--ease-out), color var(--d-base) var(--ease-out);
 }
 
 .tfb:hover:not(:disabled) { border-color: var(--c-brand); }
 .tfb.sel { border-color: var(--c-brand); background: var(--c-brand-soft); }
-.tfb.ok { border-color: var(--c-ok); background: var(--c-ok-bg); }
-.tfb.no { border-color: var(--c-bad); background: var(--c-bad-bg); }
+.tfb.ok {
+  border-color: var(--c-ok-line);
+  background: var(--c-ok-bg);
+  color: var(--c-ok-strong);
+  font-weight: 700;
+}
+
+.tfb.no {
+  border-color: var(--c-bad-line);
+  background: var(--c-bad-bg);
+  color: var(--c-bad-strong);
+  font-weight: 700;
+}
 .tfb.dis:not(.ok):not(.no) { opacity: 0.6; }
+
+/* 判断题同理：自己按下的那个按钮加一条顶部色条、边框加深，
+   不整块实心，避免和上面的结论条抢 */
+.tfb.ok.sel {
+  border-color: var(--c-ok);
+  border-width: 2px;
+  background: var(--c-ok-bg-2);
+  box-shadow: inset 0 3px 0 0 var(--c-ok);
+  color: var(--c-ok-strong);
+}
+
+.tfb.no.sel {
+  border-color: var(--c-bad);
+  border-width: 2px;
+  background: var(--c-bad-bg-2);
+  box-shadow: inset 0 3px 0 0 var(--c-bad);
+  color: var(--c-bad-strong);
+}
 
 .stem-with-blanks {
   line-height: 2.2;
@@ -1527,11 +1714,12 @@ textarea.input {
 .blankin:focus {
   outline: none;
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgba(180, 69, 47, 0.18);
+  box-shadow: 0 0 0 3px var(--c-focus-ring);
 }
 
-.blankin.ok { border-color: var(--c-ok); background: var(--c-ok-bg); }
-.blankin.no { border-color: var(--c-bad); background: var(--c-bad-bg); }
+.blankin.ok { border-color: var(--c-ok); border-width: 2px; background: var(--c-ok-bg); }
+.blankin.no { border-color: var(--c-bad); border-width: 2px; background: var(--c-bad-bg); }
+.blankin { transition: border-color var(--d-base) var(--ease-out), background-color var(--d-base) var(--ease-out); }
 
 .blank-list {
   display: grid;
@@ -1587,8 +1775,8 @@ textarea.input {
   font-weight: 700;
 }
 
-.slot.ok { background: var(--c-ok-bg); color: var(--c-ok); }
-.slot.no { background: var(--c-bad-bg); color: var(--c-bad); }
+.slot.ok { background: var(--c-ok-strong); color: var(--c-on-brand); }
+.slot.no { background: var(--c-bad-strong); color: var(--c-on-brand); }
 
 .solution { margin-top: var(--sp-3); }
 
@@ -1605,7 +1793,7 @@ textarea.input {
 .answer-text:focus {
   outline: none;
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgba(180, 69, 47, 0.18);
+  box-shadow: 0 0 0 3px var(--c-focus-ring);
 }
 
 .ref-answer {
@@ -1871,11 +2059,14 @@ textarea.input {
   border: 1px solid var(--c-line);
   border-radius: var(--r-10);
   background: var(--c-surface);
-  transition: border-color var(--d-fast) var(--ease), background-color var(--d-fast) var(--ease);
+  transition: border-color var(--d-fast) var(--ease), background-color var(--d-fast) var(--ease),
+    transform var(--d-base) var(--ease-out), box-shadow var(--d-base) var(--ease-out);
 }
 
 .ritem:hover {
   border-color: var(--c-line-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--sh-card);
 }
 
 .ritem-main {
@@ -2081,7 +2272,7 @@ textarea.input {
   aspect-ratio: 16 / 9;
   border: 1px solid var(--c-line);
   border-radius: var(--r-10);
-  background: #000;
+  background: var(--c-video-bg);
 }
 
 .video-placeholder {
@@ -2247,6 +2438,36 @@ textarea.input {
 
 .mobile-preview {
   display: none;
+}
+
+/* 全屏看题：桌面与手机共用，长题干不再被 72ch 和视口挤出屏幕 */
+.fullscreen-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: none;
+  background: var(--c-bg);
+}
+
+.fullscreen-preview[data-open="true"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.fullscreen-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-surface);
+}
+
+.fullscreen-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-4);
+  -webkit-overflow-scrolling: touch;
 }
 
 .filter-panel .drawer-head,
@@ -2599,6 +2820,10 @@ textarea.input {
     min-height: 0;
   }
 
+  .fullscreen-body {
+    padding: var(--sp-3) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  }
+
   /* 模考题号抽屉 */
   .qpanel summary {
     display: inline-flex;
@@ -2856,15 +3081,20 @@ textarea.input {
     --c-text-2: #c9c1b2;
     --c-text-3: #9c9486;
 
+    /* 暗色下同样用叠色：底随墨面走，亮字压在 12% 叠色上仍过 AA */
     --c-ok: #6fbf97;
-    --c-ok-bg: #16241d;
-    --c-ok-line: #2c4438;
+    --c-ok-strong: #8fd6ab;
+    --c-ok-bg: rgba(111, 191, 151, 0.12);
+    --c-ok-bg-2: rgba(111, 191, 151, 0.2);
+    --c-ok-line: rgba(111, 191, 151, 0.32);
     --c-bad: #d98a80;
-    --c-bad-bg: #2a1a18;
-    --c-bad-line: #4a2b27;
+    --c-bad-strong: #e8a89f;
+    --c-bad-bg: rgba(217, 138, 128, 0.12);
+    --c-bad-bg-2: rgba(217, 138, 128, 0.2);
+    --c-bad-line: rgba(217, 138, 128, 0.32);
     --c-warn: #d9ae63;
-    --c-warn-bg: #241f14;
-    --c-warn-line: #4a3d24;
+    --c-warn-bg: rgba(217, 174, 99, 0.12);
+    --c-warn-line: rgba(217, 174, 99, 0.3);
     --c-accent: #c9a66b;
 
     --c-vermilion: #c9634a;
@@ -2873,7 +3103,16 @@ textarea.input {
     --c-on-brand: #14130f;
     --c-overlay: rgba(0, 0, 0, 0.62);
 
-    --sh-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --c-focus-ring: rgba(201, 99, 74, 0.28);
+    --c-invalid-ring: rgba(217, 138, 128, 0.2);
+    --c-toast-bg: #f0eadb;
+    --c-toast-text: #14130f;
+    --c-toast-action: #45413a;
+    --c-skeleton-shine: rgba(255, 255, 255, 0.06);
+    --c-video-bg: #000000;
+
+    --sh-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -18px rgba(0, 0, 0, 0.55);
+  --sh-card-hover: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 36px -16px rgba(0, 0, 0, 0.6);
     --sh-overlay: 0 12px 32px rgba(0, 0, 0, 0.55);
   }
 }

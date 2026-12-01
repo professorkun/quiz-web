@@ -150,22 +150,22 @@ export function LearnPage(): React.ReactElement {
       </section>
 
       <section className="kpis" aria-label="学习概览">
-        <div className="kpi">
+        <div className="kpi stagger-item" style={{ "--i": 0 } as React.CSSProperties}>
           <div className="kpi-num">
             {touched}
             <span className="kpi-sub">/{total}</span>
           </div>
           <div className="kpi-label">做过的题</div>
         </div>
-        <div className="kpi bad">
+        <div className="kpi bad stagger-item" style={{ "--i": 1 } as React.CSSProperties}>
           <div className="kpi-num no">{wrong}</div>
           <div className="kpi-label">错题</div>
         </div>
-        <div className="kpi due">
+        <div className="kpi due stagger-item" style={{ "--i": 2 } as React.CSSProperties}>
           <div className="kpi-num due">{stats.dueCount}</div>
           <div className="kpi-label">今日到期</div>
         </div>
-        <div className="kpi ok">
+        <div className="kpi ok stagger-item" style={{ "--i": 3 } as React.CSSProperties}>
           <div className="kpi-num ok">{correctOnce}</div>
           <div className="kpi-label">答对过的题</div>
         </div>

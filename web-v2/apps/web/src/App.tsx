@@ -32,6 +32,8 @@ const ReviewPage = lazy(() =>
 );
 const MePage = lazy(() => import("./features/me/MePage").then((m) => ({ default: m.MePage })));
 import { PlatformProvider, usePlatform } from "./platform/PlatformProvider";
+import { prefetchRouteChunks } from "./routePrefetch";
+import { RouteLoading } from "./ui/RouteLoading";
 import { useAutoSync } from "./cloud/useAutoSync";
 import { navigate, parseRoute, type Route } from "./router";
 import { AppShell } from "./ui/AppShell";
@@ -67,6 +69,11 @@ function Shell(): React.ReactElement {
     return () => globalThis.removeEventListener("hashchange", onHashChange);
   }, []);
 
+  // 首屏稳定后空闲预取其余入口：第一次点进去也不用等分包下载
+  useEffect(() => {
+    prefetchRouteChunks();
+  }, []);
+
   // 没有题库时也进入主界面：首页内提供导入入口，「我的」仍可登录与导入，
   // 其余入口提示先导入。导入成功后 reloadBanks 会更新 banks，自动切到正常首页。
   const content =
@@ -91,7 +98,7 @@ function Shell(): React.ReactElement {
       }}
     >
       <div className="motion-page" key={route}>
-        <Suspense fallback={null}>{content}</Suspense>
+        <Suspense fallback={<RouteLoading />}>{content}</Suspense>
       </div>
     </AppShell>
   );

@@ -49,21 +49,25 @@ export function ChoiceOptions(props: ChoiceOptionsProps): React.ReactElement {
           >
             <span className="k">{optionLetter(index)}</span>
             <span className="txt">{option.text}</span>
-            {isSelected ? (
+            {isSelected && !showAnswer ? (
               <span className="opt-tick">
                 <IconCheck size={16} />
               </span>
             ) : null}
-            {showAnswer && isCorrect ? (
+            {showAnswer && isCorrect && isSelected ? (
+              <span className="mark">
+                <IconCheck size={16} />
+                你的选择 · 正确
+              </span>
+            ) : showAnswer && isCorrect ? (
               <span className="mark">
                 <IconCheck size={16} />
                 正确答案
               </span>
-            ) : null}
-            {showAnswer && isSelected && !isCorrect ? (
+            ) : showAnswer && isSelected && !isCorrect ? (
               <span className="mark">
                 <IconClose size={16} />
-                你的选择
+                你的选择 · 错误
               </span>
             ) : null}
           </button>

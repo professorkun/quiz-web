@@ -2,6 +2,11 @@
 .workbuddy/
 .wbapp_*.genie
 
+# 本机私有工具产物与过程材料
+web-v2/tools/
+.dsh-progress/
+.dsh-vision-router/
+
 # 子 agent / 冒烟测试用的临时 git worktree（体积可达数百 MB，含 node_modules）。
 # 不忽略会让 git add -A 把整份仓库副本卷进提交，触发 GitHub 大文件拒绝。
 # 这些目录是临时检出点，成果已提交在对应分支，可安全用 `git worktree remove` 清理。
@@ -28,6 +33,14 @@ __pycache__/
 *.local.json
 backups/
 exports/
+
+# 双版本发布：个人层注入产物、NAS 个人版地址、云版产物快照
+web-v2/apps/web/src/data/personalBanks.generated/
+web-v2/apps/web/public/banks/
+web-v2/nas/README.local.md
+web-v2/apps/web/deploy-site.bak/
+web-v2/apps/web/dist-nas/
+web-v2/apps/web/dist-cloud/
 
 # 操作系统杂项
 Thumbs.db

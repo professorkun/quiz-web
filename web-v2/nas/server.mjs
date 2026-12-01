@@ -49,6 +49,9 @@ const stmtKeysAll = db.prepare("SELECT key FROM kv ORDER BY key");
 const stmtKeysPrefix = db.prepare(
   "SELECT key FROM kv WHERE substr(key, 1, ?) = ? ORDER BY key",
 );
+const stmtListPrefix = db.prepare(
+  "SELECT key, value FROM kv WHERE substr(key, 1, ?) = ? ORDER BY key",
+);
 const stmtClear = db.prepare("DELETE FROM kv");
 
 const MIME = {
@@ -156,6 +159,17 @@ async function handleApi(req, res, url) {
       stmtDelete.run(keyOf(url));
       return sendJson(res, 200, { ok: true });
     }
+  }
+
+  // 批量读：一次返回前缀下所有键值。前端切页时靠它把「keys + 逐条 get」
+  // 的几十次往返压成一次（2026-11-28）。
+  if (pathname === "/api/kv/list" && req.method === "GET") {
+    const prefix = url.searchParams.get("prefix");
+    if (prefix === null || prefix === "") throw httpError(400, "prefix 不能为空");
+    const rows = stmtListPrefix.all(prefix.length, prefix);
+    const entries = {};
+    for (const row of rows) entries[row.key] = row.value;
+    return sendJson(res, 200, { entries });
   }
 
   if (pathname === "/api/kv/keys" && req.method === "GET") {

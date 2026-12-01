@@ -20,13 +20,14 @@ import {
   type QuestionType,
 } from "@quiz/core";
 
+import { QuestionStem } from "../../components/QuestionStem";
 import { RichText } from "../../components/RichText";
 import { KnowledgePanel } from "../knowledge/KnowledgePanel";
 import { applyTopicPractice } from "../knowledge/practiceLink";
 import { usePlatform } from "../../platform/PlatformProvider";
 import { navigate } from "../../router";
 import { getRenderer } from "../../renderers";
-import { IconBack, IconFilter, IconSearch, IconStar } from "../../ui/icons";
+import { IconBack, IconFilter, IconPlay, IconSearch, IconStar } from "../../ui/icons";
 import { BankManagePanel } from "./BankManagePanel";
 
 type StatusFilter = "all" | "unseen" | "wrong" | "correct";
@@ -89,7 +90,8 @@ function stemPreview(stem: string, limit = 0): string {
 }
 
 export function BanksPage(): React.ReactElement {
-  const { platform, activeBank, banks, selectBank, version, bump, showToast } = usePlatform();
+  const { platform, activeBank, banks, selectBank, version, bump, showToast, startCustomSession } =
+    usePlatform();
   const bankId = activeBank.manifest.bankId;
 
   const saved = useMemo(() => readFilters(bankId), [bankId]);
@@ -105,6 +107,7 @@ export function BanksPage(): React.ReactElement {
   const [reveal, setReveal] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const listRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -240,13 +243,14 @@ export function BanksPage(): React.ReactElement {
         return;
       }
       if (event.key === "Escape") {
-        if (mobilePreviewOpen) setMobilePreviewOpen(false);
+        if (fullscreen) setFullscreen(false);
+        else if (mobilePreviewOpen) setMobilePreviewOpen(false);
         else if (reveal) setReveal(false);
       }
     };
     globalThis.addEventListener?.("keydown", onKey);
     return () => globalThis.removeEventListener?.("keydown", onKey);
-  }, [moveSelection, mobilePreviewOpen, reveal]);
+  }, [moveSelection, fullscreen, mobilePreviewOpen, reveal]);
 
   const toggleFavorite = async (questionId: string): Promise<void> => {
     try {
@@ -284,6 +288,20 @@ export function BanksPage(): React.ReactElement {
     },
     [platform, bankId, showToast],
   );
+
+  /**
+   * 从题库直接练这一题：借「复习」的题单入口（pendingSession）开一个单题会话，
+   * 不重新洗整个题库，也不产生"还从哪题开始"的问题。
+   */
+  const practiceOne = (questionId: string): void => {
+    startCustomSession([questionId], "practice", "题库");
+    navigate("practice");
+  };
+
+  const openFullscreen = (): void => {
+    setFullscreen(true);
+    setMobilePreviewOpen(false);
+  };
 
   const typeCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -573,6 +591,13 @@ export function BanksPage(): React.ReactElement {
               <div className="row">
                 <h2 className="mb-0">{getQuestionType(selected.type).label}</h2>
                 <span className="spacer" />
+                <button type="button" className="btn sm" onClick={() => practiceOne(selected.questionId)}>
+                  <IconPlay size={16} />
+                  练这道题
+                </button>
+                <button type="button" className="btn gray sm" onClick={openFullscreen}>
+                  全屏看题
+                </button>
                 <button
                   type="button"
                   className="chip"
@@ -616,6 +641,32 @@ export function BanksPage(): React.ReactElement {
       </div>
 
       {selected === undefined ? null : (
+        <div className="fullscreen-preview" data-open={fullscreen}>
+          <div className="fullscreen-head">
+            <button type="button" className="btn ghost sm" onClick={() => setFullscreen(false)}>
+              <IconBack size={16} />
+              退出全屏
+            </button>
+            <span className="spacer" />
+            <span className="badge">{getQuestionType(selected.type).label}</span>
+            <button type="button" className="btn sm" onClick={() => practiceOne(selected.questionId)}>
+              <IconPlay size={16} />
+              练这道题
+            </button>
+          </div>
+          <div className="fullscreen-body">
+            <QuestionPreview
+              key={selected.questionId}
+              question={selected}
+              passage={selectedPassage}
+              reveal={reveal}
+              onToggleReveal={() => setReveal((prev) => !prev)}
+            />
+          </div>
+        </div>
+      )}
+
+      {selected === undefined ? null : (
         <div className="mobile-preview" data-open={mobilePreviewOpen}>
           <div className="mobile-preview-head">
             <button type="button" className="btn ghost sm" onClick={() => setMobilePreviewOpen(false)}>
@@ -623,6 +674,10 @@ export function BanksPage(): React.ReactElement {
               返回列表
             </button>
             <span className="badge">{getQuestionType(selected.type).label}</span>
+            <button type="button" className="btn sm" onClick={() => practiceOne(selected.questionId)}>
+              <IconPlay size={16} />
+              练这道题
+            </button>
             <button
               type="button"
               className="chip"
@@ -684,7 +739,8 @@ export function BanksPage(): React.ReactElement {
 /**
  * 只读预览：直接用该题型的渲染器，页面不判断"这题该怎么画"。
  *
- * 判断题/选择题/填空/代码填空都由各自的渲染器决定形态；
+ * 题干交给 `QuestionStem`：填空/完形由渲染器自己画（要嵌输入框），
+ * 其余题型画在渲染器上方。少了这一步，预览里就只剩选项或输入框（曾漏过）。
  * 新增题型只要注册，这里自动就支持——这才是扩展点该有的样子（ADR-0004）。
  */
 function QuestionPreview(props: {
@@ -696,6 +752,7 @@ function QuestionPreview(props: {
   const Renderer = getRenderer(props.question.type);
   return (
     <div className="mt-2 q-preview">
+      <QuestionStem question={props.question} />
       <Renderer
         question={props.question}
         passage={props.passage}

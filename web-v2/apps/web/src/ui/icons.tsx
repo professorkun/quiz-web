@@ -294,7 +294,7 @@ export function EmptyArt(): React.ReactElement {
     >
       <rect x="12" y="18" width="60" height="52" rx="10" strokeDasharray="4 5" />
       <path d="M24 34h28M24 44h20M24 54h24" opacity="0.55" />
-      <circle cx="64" cy="62" r="14" fill="#fff" />
+      <circle cx="64" cy="62" r="14" fill="currentColor" opacity="0.12" />
       <path d="m74 72 9 9" />
       <path d="M58 62h12M64 56v12" opacity="0.7" />
     </svg>

@@ -187,3 +187,38 @@ describe("六类渲染器可作答", () => {
     expect(onSelfRating).toHaveBeenCalledWith("none");
   });
 });
+
+describe("练习提交后（已锁定、未展开答案）的对错标记", () => {
+  it("单选答对：选中项标「你的选择 · 正确」，不出现「你的选择 · 错误」", () => {
+    const question = q(0) as Extract<Question, { type: "single_choice" }>;
+    const { container } = render(
+      <SingleChoiceRenderer {...props(question, { locked: true, answer: question.answer })} />,
+    );
+    expect(container.querySelectorAll(".optbtn.ok")).toHaveLength(1);
+    expect(container.querySelectorAll(".optbtn.ok.sel")).toHaveLength(1);
+    expect(container.querySelectorAll(".optbtn.no")).toHaveLength(0);
+    expect(screen.getByText("你的选择 · 正确")).toBeTruthy();
+    expect(screen.queryByText("你的选择 · 错误")).toBeNull();
+  });
+
+  it("单选答错：选中项标红，正确项标绿", () => {
+    const question = q(0) as Extract<Question, { type: "single_choice" }>;
+    const wrong = question.options.find((item) => item.optionId !== question.answer);
+    const { container } = render(
+      <SingleChoiceRenderer {...props(question, { locked: true, answer: wrong?.optionId })} />,
+    );
+    expect(container.querySelectorAll(".optbtn.no")).toHaveLength(1);
+    expect(container.querySelectorAll(".optbtn.ok")).toHaveLength(1);
+    expect(screen.getByText("你的选择 · 错误")).toBeTruthy();
+    expect(screen.getByText("正确答案")).toBeTruthy();
+  });
+
+  it("多选答对：全部正确答案标绿且无误标", () => {
+    const question = q(2) as Extract<Question, { type: "multiple_choice" }>;
+    const { container } = render(
+      <MultipleChoiceRenderer {...props(question, { locked: true, answer: question.answer })} />,
+    );
+    expect(container.querySelectorAll(".optbtn.ok")).toHaveLength(question.answer.length);
+    expect(container.querySelectorAll(".optbtn.no")).toHaveLength(0);
+  });
+});

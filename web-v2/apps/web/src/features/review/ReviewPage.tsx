@@ -210,8 +210,12 @@ export function ReviewPage(): React.ReactElement {
                   <span className="muted">按到期时间从早到晚</span>
                 </div>
                 <ul className="rlist">
-                  {due.map((row) => (
-                    <li key={row.questionId} className="ritem">
+                  {due.map((row, index) => (
+                    <li
+                      key={row.questionId}
+                      className="ritem stagger-item"
+                      style={{ "--i": index } as React.CSSProperties}
+                    >
                       <div className="ritem-main">
                         <div className="ritem-stem">{rowTitle(row.questionId)}</div>
                         <div className="ritem-meta">
@@ -251,10 +255,14 @@ export function ReviewPage(): React.ReactElement {
                   <span className="muted">错因可随时修改或清空</span>
                 </div>
                 <ul className="rlist">
-                  {wrong.map((row) => {
+                  {wrong.map((row, index) => {
                     const question = questionMap.get(row.questionId);
                     return (
-                      <li key={row.questionId} className="ritem">
+                      <li
+                        key={row.questionId}
+                        className="ritem stagger-item"
+                        style={{ "--i": index } as React.CSSProperties}
+                      >
                         <div className="ritem-main">
                           <div className="ritem-stem">{rowTitle(row.questionId)}</div>
                           <div className="ritem-meta">

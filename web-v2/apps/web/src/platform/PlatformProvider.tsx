@@ -22,6 +22,8 @@ import { cloudAuth, createCloudAuthAdapter } from "../cloud/auth";
 import { isCloudHost } from "../cloud/config";
 import { BUILTIN_BANKS, EMPTY_BANK_PLACEHOLDER } from "../data/banks";
 import { createCompositeAuthAdapter } from "./compositeAuth";
+import { createNasPlatform } from "./nasPlatform";
+import { NAS_STORAGE, anonymousAuth } from "./storageMode";
 
 export interface PendingSession {
   readonly questionIds: readonly string[];
@@ -94,9 +96,11 @@ export function PlatformProvider(props: {
   // 认证适配器只创建一次：账号密码（后端库）优先，其次应用云登录；静态域用本机账号
   const auth = useMemo<AuthAdapter>(
     () =>
-      isCloudHost()
-        ? createCompositeAuthAdapter([createRemoteAuthAdapter(), createCloudAuthAdapter()])
-        : createLocalAuthAdapter(),
+      NAS_STORAGE
+        ? anonymousAuth
+        : isCloudHost()
+          ? createCompositeAuthAdapter([createRemoteAuthAdapter(), createCloudAuthAdapter()])
+          : createLocalAuthAdapter(),
     [],
   );
   const [state, setState] = useState<State | null>(null);
@@ -127,7 +131,7 @@ export function PlatformProvider(props: {
           await cloudAuth.handleCallback().catch(() => null);
         }
         // 先确定当前账号：每个账号使用独立数据库，游客用默认库
-        const user = injected === undefined ? await auth.getUser() : null;
+        const user = injected === undefined && !NAS_STORAGE ? await auth.getUser() : null;
         const userId = user?.userId ?? null;
         currentUserId.current = userId;
         if (injected === undefined && userId !== null) {
@@ -135,13 +139,15 @@ export function PlatformProvider(props: {
           await copyGuestDataIfEmpty(userId);
         }
         const created =
-          injected === undefined
-            ? await createWebPlatform({
-                builtinBanks,
-                auth,
-                ...(userId === null ? {} : { dbName: accountDbName(userId) }),
-              })
-            : { platform: injected, degraded: null as string | null };
+          injected !== undefined
+            ? { platform: injected, degraded: null as string | null }
+            : NAS_STORAGE
+              ? await createNasPlatform({ builtinBanks, auth })
+              : await createWebPlatform({
+                  builtinBanks,
+                  auth,
+                  ...(userId === null ? {} : { dbName: accountDbName(userId) }),
+                });
         const platform = created.platform;
         // 注入平台时允许调用方带入"存储不可用"的说明（测试、S6 云同步失败都走这条）
         const degraded = storageWarning ?? created.degraded;

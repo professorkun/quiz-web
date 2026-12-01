@@ -51,6 +51,9 @@ function walk(dir, exts = [".ts", ".tsx"]) {
 }
 
 const webFiles = walk(webSrc);
+// 测试文件允许按题型取数据做内容体检，不参与「页面不得硬分派」这条
+const isTestFile = (f) => /\.(test|spec)\.[tj]sx?$/.test(f);
+const uiFiles = webFiles.filter((f) => !isTestFile(f));
 
 // 1) 页面/组件不得按题型硬分派
 const HARD_DISPATCH = [
@@ -59,7 +62,7 @@ const HARD_DISPATCH = [
   new RegExp(`\\bcase\\s*["'](?:${BUILTIN.join("|")})["']\\s*:`),
 ];
 const dispatchHits = [];
-for (const file of webFiles) {
+for (const file of uiFiles) {
   const code = stripComments(readFileSync(file, "utf8"));
   for (const re of HARD_DISPATCH) {
     const hit = code.match(re);
@@ -68,7 +71,7 @@ for (const file of webFiles) {
 }
 note(
   dispatchHits.length === 0,
-  `apps/web 无按题型硬分派${dispatchHits.length ? `：\n      ${dispatchHits.join("\n      ")}` : `（扫描 ${webFiles.length} 个文件）`}`,
+  `apps/web 无按题型硬分派${dispatchHits.length ? `：\n      ${dispatchHits.join("\n      ")}` : `（扫描 ${uiFiles.length} 个文件，已排除 ${webFiles.length - uiFiles.length} 个测试文件）`}`,
 );
 
 // 2) 页面不得直接调用判分器（判分一律走 core 的练习引擎）

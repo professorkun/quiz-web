@@ -47,7 +47,11 @@ export default function TrueFalseRenderer(props: RendererProps): React.ReactElem
             >
               <Icon size={16} />
               {item.label}
-              {isCorrect ? <span className="mark">正确答案</span> : null}
+              {isCorrect && isSelected ? <span className="mark">你的选择 · 正确</span> : null}
+              {isCorrect && !isSelected ? <span className="mark">正确答案</span> : null}
+              {props.locked && isSelected && !isCorrect ? (
+                <span className="mark">你的选择 · 错误</span>
+              ) : null}
             </button>
           );
         })}

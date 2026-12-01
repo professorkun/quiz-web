@@ -97,6 +97,30 @@ function parseRow<T>(
   return parsed.data;
 }
 
+/**
+ * 读某前缀下所有原始行。
+ *
+ * 有 `listByPrefix` 的实现（NAS 模式）一次往返拿全；没有的
+ * （IndexedDB / 内存）退回 keys + 逐条 get。调用点因此不用关心后端类型，
+ * 但顺序保证一致：都按 key 升序。
+ */
+async function readRawByPrefix(
+  kv: KeyValueStore,
+  prefix: string,
+): Promise<readonly { key: string; raw: string }[]> {
+  if (typeof kv.listByPrefix === "function") {
+    const map = await kv.listByPrefix(prefix);
+    return [...map.entries()].map(([key, raw]) => ({ key, raw }));
+  }
+  const keys = await kv.keys(prefix);
+  const out: { key: string; raw: string }[] = [];
+  for (const key of keys) {
+    const raw = await kv.get(key);
+    if (raw !== null) out.push({ key, raw });
+  }
+  return out;
+}
+
 const byTimeThenId = (a: Attempt, b: Attempt): number =>
   a.submittedAt === b.submittedAt
     ? a.attemptId.localeCompare(b.attemptId)
@@ -195,10 +219,10 @@ class AttemptRepositoryImpl implements AttemptRepository {
   }
 
   async listByBank(bankId: string): Promise<readonly Attempt[]> {
-    const keys = await this.kv.keys(K.attempts(bankId));
+    const rows = await readRawByPrefix(this.kv, K.attempts(bankId));
     const out: Attempt[] = [];
-    for (const key of keys) {
-      const row = parseRow<Attempt>(await this.kv.get(key), AttemptSchema, "答题记录");
+    for (const { raw } of rows) {
+      const row = parseRow<Attempt>(raw, AttemptSchema, "答题记录");
       if (row !== null) out.push(row);
     }
     return out.sort(byTimeThenId);
@@ -231,14 +255,10 @@ class ProgressRepositoryImpl implements ProgressRepository {
   }
 
   async listByBank(bankId: string): Promise<readonly QuestionProgress[]> {
-    const keys = await this.kv.keys(K.progress(bankId));
+    const rows = await readRawByPrefix(this.kv, K.progress(bankId));
     const out: QuestionProgress[] = [];
-    for (const key of keys) {
-      const row = parseRow<QuestionProgress>(
-        await this.kv.get(key),
-        QuestionProgressSchema,
-        "学习进度",
-      );
+    for (const { raw } of rows) {
+      const row = parseRow<QuestionProgress>(raw, QuestionProgressSchema, "学习进度");
       if (row !== null) out.push(row);
     }
     return out;
@@ -334,10 +354,10 @@ class FavoriteRepositoryImpl implements FavoriteRepository {
   }
 
   async listForSync(bankId: string): Promise<readonly FavoriteEntry[]> {
-    const keys = await this.kv.keys(K.favorites(bankId));
+    const rows = await readRawByPrefix(this.kv, K.favorites(bankId));
     const out: FavoriteEntry[] = [];
-    for (const key of keys) {
-      const row = parseRow<FavoriteEntry>(await this.kv.get(key), FavoriteEntrySchema, "收藏记录");
+    for (const { raw } of rows) {
+      const row = parseRow<FavoriteEntry>(raw, FavoriteEntrySchema, "收藏记录");
       if (row !== null) out.push(row);
     }
     return out;
@@ -387,10 +407,10 @@ class ExamRepositoryImpl implements ExamRepository {
   }
 
   async listRecords(bankId: string): Promise<readonly ExamRecord[]> {
-    const keys = await this.kv.keys(K.examRecords(bankId));
+    const rows = await readRawByPrefix(this.kv, K.examRecords(bankId));
     const out: ExamRecord[] = [];
-    for (const key of keys) {
-      const row = parseRow<ExamRecord>(await this.kv.get(key), ExamRecordSchema, "模考成绩");
+    for (const { raw } of rows) {
+      const row = parseRow<ExamRecord>(raw, ExamRecordSchema, "模考成绩");
       if (row !== null) out.push(row);
     }
     // 新成绩在前；同一秒内按 recordId 稳定排序
