@@ -13,7 +13,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -49,10 +49,11 @@ function parseEnvFile(file) {
 
 /** 个人层目录：环境变量优先，其次 <仓库同级目录>-personal，最后兜底路径 */
 function findLayer() {
-  const repoName = resolve(REPO, "..").split(/[\\/]/).pop();
+  const repoRoot = resolve(REPO, "..");
+  const repoName = basename(repoRoot);
   const candidates = [];
   if (process.env.PERSONAL_LAYER_DIR) candidates.push(resolve(process.env.PERSONAL_LAYER_DIR));
-  candidates.push(resolve(REPO, "..", `${repoName}-personal`));
+  candidates.push(resolve(dirname(repoRoot), `${repoName}-personal`));
   for (const dir of candidates) {
     if (existsSync(join(dir, "banks"))) return dir;
   }
