@@ -24,7 +24,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -33,12 +33,13 @@ const APP = join(REPO, "apps", "web");
 const SRC_DATA = join(APP, "src", "data");
 const GEN_DIR = join(SRC_DATA, "personalBanks.generated");
 const PUBLIC_BANKS = join(APP, "public", "banks");
-const REPO_NAME = resolve(REPO, "..").split(/[\\/]/).pop();
+const REPO_ROOT = resolve(REPO, "..");
+const REPO_NAME = basename(REPO_ROOT);
 
 function findLayer() {
   const candidates = [];
   if (process.env.PERSONAL_LAYER_DIR) candidates.push(resolve(process.env.PERSONAL_LAYER_DIR));
-  candidates.push(resolve(REPO, "..", `${REPO_NAME}-personal`));
+  candidates.push(resolve(dirname(REPO_ROOT), `${REPO_NAME}-personal`));
   for (const dir of candidates) {
     if (existsSync(join(dir, "banks"))) return dir;
   }
