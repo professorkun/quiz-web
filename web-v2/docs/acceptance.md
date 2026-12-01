@@ -58,7 +58,7 @@
 - 结果：**通过**（exit 0）。check:boundaries PASS → check:extension 6 项 PASS（扫描 73 个文件、排除 28 个测试文件）→ check:tokens PASS → build 通过 → test 28 文件 179 用例全过（43.18s）。
 - 首轮同一命令曾 exit 1：`app.test.tsx` 两条用例失败（第 100 行 `findByRole("heading", { name: "题库", level: 1 })` 超时；第 432 行 `expect(probeCalls).toBeGreaterThan(0)` 得到 0）。单独跑该文件 20/20 通过、重跑全量也 20/20 通过，判定为全量并行下的偶发超时（`vitest.config.ts` 已把 testTimeout 提到 15s），不是代码回归；本轮改动未触及这两条用例的断言对象。
 - 本轮新增的可复核产物：`scripts/check-tokens.mjs`（颜色字面量只允许出现在令牌块，自测：临时写 `color: #ff0000` → FAIL 1 处 exit 1，删除后恢复 PASS）、`docs/review-checklist.md`、`docs/ADR-0000-template.md`、`nas/release.sh` 五步（含数据库备份，NAS 实测生成 `backups/qizhai-20261129-214511.db` 24576 字节）。
-- 未验证项：`nas/release.sh` 首次真实全流程发布已于 2026-12-01 完成（详见下节「双版本发布线」）；回滚演练未做（需停线上服务，待人工确认时间窗）。
+- 未验证项：`nas/release.sh` 首次真实全流程发布已于 2026-12-01 完成（详见下节「双版本发布线」）；回滚演练已于 2026-12-01 做完（详见下节「NAS 回滚演练」）。
 
 ## 双版本发布线：NAS 个人版 / 云公开版 首次演练（2026-12-01）
 
@@ -77,7 +77,17 @@
   - 三条分支树中 `web-v2/apps/web/src/data` 只剩 `banks.ts` / `demoBank.ts` / `personalBanks.stub.ts`，`web-v2/apps/web/public/banks` 无跟踪文件
   - NAS 学习记录未丢：`/api/kv/keys` 仍列 `attempt:sqlserver:*`、`progress:sqlserver:*`（题库标识保持原样，无需迁移旧键）
 - 未验证项：
-  - 云端未上传：`workbuddy_sites_deploy` 在本会话不可用（无 CLI/MCP 工具，仅有 WorkBuddy 客户端），线上指纹与 sharecode 未取回；需在 WorkBuddy 内发布后回填 sharecode
-  - NAS 回滚演练未做（需停线上服务，待人工确认时间窗）
+  - 云端未上传：`workbuddy_sites_deploy` 是 WorkBuddy 客户端内置 connector-proxy MCP server 的工具（`app.asar.unpacked/node_modules/@genie/agent-harness/cli/dist-server/6340.cjs` 的 `WORKBUDDY_BUNDLED_MCP_SERVERS`），没有独立 CLI 入口；打包 CLI `cli/dist/codebuddy-lite-wb.mjs` 无 deploy/sites 子命令且未登录（提示 `Authentication required`），本机启动 `WorkBuddy.exe` 各种方式均失败（进程存活数 0、`~/.workbuddy` 无新日志）。因此本会话没有可用发布通道，需在 WorkBuddy 客户端内发布后回填 sharecode 与线上指纹
   - 历史提交中的旧题库未改写（方案步骤 10，需拍板；当前按「从本版本起不再包含」执行）
 
+## NAS 回滚演练（2026-12-01）
+
+按 `docs/双版本发布方案.md` §4.6 在 NAS 真机上完整演练一次回滚并复原，探测命令全部在 NAS 上执行。
+
+- 命令与结果（SSH `mynas`）：
+  - 回滚：`git checkout 18e4284 -- deploy` → `systemctl --user restart qizhai.service` → 入口指纹由 `assets/index-Dy48c0ah.js` 变为 `assets/index-DRiNsmB_.js`，该入口 HTTP 200，`/api/health` ok，服务 active（MainPID 233592）
+  - 复原：`git checkout 28493a1 -- deploy` → 重启 → 入口指纹回到 `assets/index-Dy48c0ah.js`，首页 200，服务 active（MainPID 233629）
+  - 复位：NAS 仓库 `git status --porcelain` 0 行、`HEAD=28493a1`、`deploy/web/assets` 88 个文件；`deploy/data/qizhai.db` 的 md5 全程未变（`69710d50f23ae61361dc7e42fef2b7e3`）
+- 停机时长：`systemctl --user restart` 到 `/api/health` 恢复 200 实测 1091ms（整次 restart 墙钟 1157ms），进程由 233629 换成 238507；重启后局域网与 Tailscale 访问地址均返回 200（个人环境地址按隔离规则不入公开仓库）
+- 数据未受影响：`git ls-files deploy/data` 计数 0（数据目录不入库），演练不触碰 `backups/` 中的数据库快照；学习记录键（`attempt:sqlserver:*`、`progress:sqlserver:*`）在回滚与复原后仍在
+- 未验证项：无。本次是实际执行的演练，不是纸面推演；代价是线上 8899 两次重启，合计约 2.3 秒中断。
