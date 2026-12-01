@@ -58,5 +58,26 @@
 - 结果：**通过**（exit 0）。check:boundaries PASS → check:extension 6 项 PASS（扫描 73 个文件、排除 28 个测试文件）→ check:tokens PASS → build 通过 → test 28 文件 179 用例全过（43.18s）。
 - 首轮同一命令曾 exit 1：`app.test.tsx` 两条用例失败（第 100 行 `findByRole("heading", { name: "题库", level: 1 })` 超时；第 432 行 `expect(probeCalls).toBeGreaterThan(0)` 得到 0）。单独跑该文件 20/20 通过、重跑全量也 20/20 通过，判定为全量并行下的偶发超时（`vitest.config.ts` 已把 testTimeout 提到 15s），不是代码回归；本轮改动未触及这两条用例的断言对象。
 - 本轮新增的可复核产物：`scripts/check-tokens.mjs`（颜色字面量只允许出现在令牌块，自测：临时写 `color: #ff0000` → FAIL 1 处 exit 1，删除后恢复 PASS）、`docs/review-checklist.md`、`docs/ADR-0000-template.md`、`nas/release.sh` 五步（含数据库备份，NAS 实测生成 `backups/qizhai-20261129-214511.db` 24576 字节）。
-- 未验证项：`nas/release.sh` 全流程未在真实发布中跑过（只做了 `bash -n` 语法检查与备份段单独实测）；回滚演练未做（需停线上服务，待人工确认时间窗）。
+- 未验证项：`nas/release.sh` 首次真实全流程发布已于 2026-12-01 完成（详见下节「双版本发布线」）；回滚演练未做（需停线上服务，待人工确认时间窗）。
+
+## 双版本发布线：NAS 个人版 / 云公开版 首次演练（2026-12-01）
+
+- 分支：`main` 1ee91ad → f81bc46（个人层目录推导修正，已 `--no-ff` 合入 `personal/nas` 57250c6 与 `public/cloud` 2a60eb9）
+- 命令与结果：
+  - `cd web-v2 && pnpm verify`（两条发布分支各跑一次）：**exit 0**，29 个测试文件 / 188 个用例全过（`personal/nas` 34.30s，`public/cloud` 34.16s）
+  - `pnpm build:nas` → `apps/web/dist-nas`；`node scripts/preflight-release.mjs nas` 通过
+  - `bash nas/release.sh mynas` → 成功。NAS 端 `/api/health` = {"ok":true,"db":"/mnt/disk/qizhai/deploy/data/qizhai.db","web":"/mnt/disk/qizhai/deploy/web","usageBytes":65536}，首页 index=200，NAS git 提交 28493a1「deploy 2026-12-01_14:57:33」
+  - `pnpm build:cloud` → `apps/web/dist-cloud`；`node scripts/preflight-release.mjs cloud` 通过
+  - `bash cloud/publish.sh` → 成功。快照 `apps/web/deploy-site.bak/20261201-145910`，`dist-cloud` 与 `deploy-site` 各 101 文件 md5 全部一致（mismatch 0）
+- 可复核产物：
+  - NAS 备份 `/mnt/disk/qizhai/backups/qizhai-20261201-145658.db`（与旧 `qizhai-20261129-214511.db` 并存）；`deploy/data/qizhai.db` 仍在（32768 字节，-wal/-shm 正常）
+  - NAS `deploy/web/build-info.json` = {"variant":"nas","channel":"nas","version":"2.6.0","sha":"57250c6","builtAt":"2026-12-01T06:56:55.947Z"}
+  - 入口指纹：本地 `dist-nas` 与线上首页同指 `assets/index-Dy48c0ah.js`（线上 HTTP 200）；云端产物 `assets/index-lXOAWWRc.js`
+  - 内容隔离：NAS 产物含 9 个 `computerorg:topic:chN`、6 个 `sqlserver:topic:*`、17 处 `banks/computerorg/*.png` 引用；云产物三项计数全为 0
+  - 三条分支树中 `web-v2/apps/web/src/data` 只剩 `banks.ts` / `demoBank.ts` / `personalBanks.stub.ts`，`web-v2/apps/web/public/banks` 无跟踪文件
+  - NAS 学习记录未丢：`/api/kv/keys` 仍列 `attempt:sqlserver:*`、`progress:sqlserver:*`（题库标识保持原样，无需迁移旧键）
+- 未验证项：
+  - 云端未上传：`workbuddy_sites_deploy` 在本会话不可用（无 CLI/MCP 工具，仅有 WorkBuddy 客户端），线上指纹与 sharecode 未取回；需在 WorkBuddy 内发布后回填 sharecode
+  - NAS 回滚演练未做（需停线上服务，待人工确认时间窗）
+  - 历史提交中的旧题库未改写（方案步骤 10，需拍板；当前按「从本版本起不再包含」执行）
 
