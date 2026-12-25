@@ -21,13 +21,13 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../platform/PlatformProvider", () => ({
+vi.mock("./PlatformProvider", () => ({
   usePlatform: () => ({ platform: mocks.platform }),
 }));
-vi.mock("./auth", () => ({ cloudAuth: { currentUser: mocks.currentUser } }));
-vi.mock("./sync", () => ({ syncAll: mocks.syncAll }));
-vi.mock("./transport", () => ({ createCloudTransport: mocks.createCloudTransport }));
-vi.mock("./config", () => ({ isCloudHost: () => mocks.cloudHost.value }));
+vi.mock("../cloud/auth", () => ({ cloudAuth: { currentUser: mocks.currentUser } }));
+vi.mock("../cloud/sync", () => ({ syncAll: mocks.syncAll }));
+vi.mock("../cloud/transport", () => ({ createCloudTransport: mocks.createCloudTransport }));
+vi.mock("../cloud/config", () => ({ isCloudHost: () => mocks.cloudHost.value }));
 
 import { useAutoSync } from "./useAutoSync";
 

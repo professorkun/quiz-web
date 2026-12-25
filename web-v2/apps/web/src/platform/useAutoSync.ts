@@ -15,11 +15,11 @@
 
 import { useEffect } from "react";
 
-import { usePlatform } from "../platform/PlatformProvider";
-import { cloudAuth } from "./auth";
-import { isCloudHost } from "./config";
-import { syncAll } from "./sync";
-import { createCloudTransport } from "./transport";
+import { cloudAuth } from "../cloud/auth";
+import { isCloudHost } from "../cloud/config";
+import { syncAll } from "../cloud/sync";
+import { createCloudTransport } from "../cloud/transport";
+import { usePlatform } from "./PlatformProvider";
 
 const RETRY_DELAYS = [1_000, 4_000, 16_000] as const;
 

@@ -12,8 +12,6 @@
 
 import { z } from "zod";
 
-import { ERROR_CAUSES } from "./review/types.js";
-
 /** 契约版本。任何破坏性变更必须升这个数，并在迁移逻辑里按版本分支 */
 export const SCHEMA_VERSION = 1 as const;
 
@@ -533,6 +531,20 @@ export const ExamRecordSchema = z.object({
   items: z.array(ExamRecordItemSchema).min(1),
 });
 export type ExamRecord = z.infer<typeof ExamRecordSchema>;
+
+/**
+ * 五类错因（S4 §4）。文案是展示层的事，这里只存 key，避免改文案动数据。
+ *
+ * 枚举定义放在契约层，ErrorCauseSchema 与复习状态机都从这里取，
+ * 这样 `schema.ts` 不反向依赖 `review/`。
+ */
+export const ERROR_CAUSES = [
+  "knowledge_gap",
+  "method_error",
+  "misread",
+  "calculation_slip",
+  "time_shortage",
+] as const;
 
 /** 错因 key（文案在展示层的 `ERROR_CAUSE_LABEL`），与复习状态机共用同一份枚举 */
 export const ErrorCauseSchema = z.enum(ERROR_CAUSES);
