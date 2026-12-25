@@ -860,6 +860,11 @@ textarea.input {
   min-width: 0;
 }
 
+/* 文本列是 flex 子项，默认 min-width:auto 会被不换行的题库名撑开；允许收缩后 .brand-sub 的省略号才生效 */
+.brand > div {
+  min-width: 0;
+}
+
 /* 字标直接用品牌资产（logo-16.svg），不再手写「题」字占位 */
 .brand-mark {
   display: block;
