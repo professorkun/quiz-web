@@ -34,7 +34,7 @@ const MePage = lazy(() => import("./features/me/MePage").then((m) => ({ default:
 import { PlatformProvider, usePlatform } from "./platform/PlatformProvider";
 import { prefetchRouteChunks } from "./routePrefetch";
 import { RouteLoading } from "./ui/RouteLoading";
-import { useAutoSync } from "./cloud/useAutoSync";
+import { useAutoSync } from "./platform/useAutoSync";
 import { navigate, parseRoute, type Route } from "./router";
 import { AppShell } from "./ui/AppShell";
 

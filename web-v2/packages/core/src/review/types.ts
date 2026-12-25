@@ -6,15 +6,11 @@
  * 就说明规则开始玄学化了，要锁回 1/3/7 天。
  */
 
-/** 五类错因（S4 §4）。文案是展示层的事，这里只存 key，避免改文案动数据 */
-export const ERROR_CAUSES = [
-  "knowledge_gap",
-  "method_error",
-  "misread",
-  "calculation_slip",
-  "time_shortage",
-] as const;
-export type ErrorCause = (typeof ERROR_CAUSES)[number];
+import { ERROR_CAUSES, type ErrorCause } from "../schema.js";
+
+// 错因枚举的唯一来源在契约层 schema.ts；这里转出给复习模块与包入口，保持对外导出不变
+export { ERROR_CAUSES };
+export type { ErrorCause };
 
 export const ERROR_CAUSE_LABEL: Record<ErrorCause, string> = {
   knowledge_gap: "知识漏洞",

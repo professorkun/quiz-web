@@ -92,6 +92,32 @@
 - 数据未受影响：`git ls-files deploy/data` 计数 0（数据目录不入库），演练不触碰 `backups/` 中的数据库快照；学习记录键（`attempt:sqlserver:*`、`progress:sqlserver:*`）在回滚与复原后仍在
 - 未验证项：无。本次是实际执行的演练，不是纸面推演；代价是线上 8899 两次重启，合计约 2.3 秒中断。
 
+## 依赖梳理与分层解耦（2026-12-25）
+
+- 范围：`web-v2` 当前产品源码（`apps/web/src`、`packages/*/src`，扫描时 188 个 `.ts/.tsx`，其中生产文件 128 个；构建期生成 4 个被 `.gitignore` 忽略的 `personalBanks.generated/` 文件后复扫为 192 / 生产 130，结论不变）；用临时脚本读取 `import` / `export ... from` / 动态 `import()` / `require` 并解析相对路径与 `@quiz/*`，未解析导入 0 条。旧版 `题库网页/`、`sdk.js` 不在构建范围，未改动。
+- 改动：错因枚举 `ERROR_CAUSES` 唯一来源移到 `@quiz/core` 的 `schema.ts`，`review/types.ts` 改为从契约层导入并原样转出；`cloud/useAutoSync` 移入 `platform/`（组件与测试同步移动，只改导入/mock 路径），`App.tsx` 改从 `platform/useAutoSync` 导入。未改 `package.json`、`pnpm-lock.yaml`、依赖版本、业务逻辑与对外导出。
+- 命令与结果：`cd web-v2 && pnpm verify` → **exit 0**。
+  - `check:boundaries`：PASS，扫描 60 个 core 源文件，依赖仅 zod。
+  - `check:extension`：6 项 PASS（扫描 77 个文件，排除 29 个测试文件）。
+  - `check:tokens`：PASS（扫描 2 个 CSS 文件）。
+  - `build`：`packages/core`、`platform`、`content`、`platform/web`、`data` 的 `tsc` 全部 Done；`apps/web` 的 `tsc --noEmit && vite build` 通过（161 modules）。
+  - `test`：core 23 文件 / 221 用例、platform/web 2 / 33、data 7 / 48、apps/web 29 / 188（含构建期生成的个人题库测试 2 文件 / 14 用例），合计 61 文件 / 490 用例全过。
+- 依赖扫描（改动后）：包级仍为 DAG；按目录聚合的生产模块环 0（改动前 2 组：`core/schema ↔ core/review`、`web/account ↔ web/cloud ↔ web/platform`）；文件级环 0。仅测试文件引入的 3 组环保留：`core/practice ↔ core/questions`（`legacy-parity.test.ts` 导入 practice）、`core/index ↔ core/records`（`attempt.test.ts` 导入包入口）、`App.tsx ↔ features/exam ↔ routePrefetch.ts`（`exam.test.tsx` 导入 `App`）。
+- 未验证项：未做真实浏览器手测与 NAS / 云环境发布验证；本轮只跑质量门与静态依赖扫描。`AccountCard`、`CloudBankCard`、`MePage` 等界面直连账号/云适配器的跨层调用按风险评估保留，未在本次改写；报告见归档 `依赖分层解耦报告-20261225.md`。
+
+### 补充验证：真实浏览器与发布通道检查（2026-12-25）
+
+- **真实浏览器手测（已通过）**：用本机 Chrome（headless，CDP 驱动）打开本轮改动后构建的普通产物 `http://127.0.0.1:4173/`（`vite preview`），脚本 `.dsh-progress/browser-smoke.mjs`，结果 `.dsh-progress/browser-smoke-result.json`，截图 `.dsh-progress/browser-smoke-01-home.png` ~ `04-me-after-import.png`。
+  - 启动：标题「题斋」、侧栏六个入口（学习/题库/刷题/模考/复习/我的）齐全，IndexedDB 可用，Service Worker 已接管首屏。
+  - 六个入口逐个点击，hash 与 `aria-current` 对应，空库提示与「我的」页本机账号卡片正常渲染。
+  - 在「我的 → 导入题库」选入 12 题演示题库 JSON：预览显示「六题型演示题库（demo-bank.json）· 12 道题 · 2 个知识点」，点「确认导入」后提示「已导入题库「六题型演示题库」」，侧栏题库名更新；题库页命中 12 题并显示题干「下列哪个是 HTTP 的默认端口？」。
+  - 刷新页面后仍为「六题型演示题库」、`1 个题库 · 0/12 题`，证明真实 IndexedDB 落库与恢复；刷题/复习页正常渲染，无白屏。
+  - 全流程 41 个网络请求：云相关请求 0、失败请求 0；控制台错误 0、未捕获异常 0（本机非云域名下 `useAutoSync` 不触发云请求）。
+- **发布变体构建（通过）**：`pnpm build:nas` exit 0，产物 `apps/web/dist-nas`，入口 `assets/index-oTRzwvN7.js`，`build-info.json` 版本 2.6.0、sha `aef8b59`；`pnpm build:cloud` exit 0，产物 `apps/web/dist-cloud`，入口 `assets/index-Cer9Bway.js`，版本 2.6.0、sha `aef8b59`。`aef8b59` 是当前 HEAD（含并发的侧栏修复提交），本轮解耦改动尚未提交，构建 sha 不含它的哈希。
+- **发布前检查（未通过，属分支/工作区护栏）**：`pnpm preflight:nas` exit 1、`pnpm preflight:cloud` exit 1；日志 `.dsh-progress/preflight-nas.log`、`.dsh-progress/preflight-cloud.log` 中的失败项只有「当前分支 main，要求 personal/nas / public/cloud」与「工作区不干净」；未报个人数据泄漏、产物缺失或未登记 publishableKey。
+- **NAS 只读复核**：`ssh mynas` 可连；`/api/health` 返回 `{"ok":true,"db":"/mnt/disk/qizhai/deploy/data/qizhai.db","web":"/mnt/disk/qizhai/deploy/web","usageBytes":5038080}`，服务 `qizhai.service` 状态 `active`，NAS 仓库当前部署提交 `aef8b59`（健康检查为只读，未触发备份/写入）。线上跑的是已提交的旧版本，**不包含本轮尚未提交的解耦改动**。
+- **仍未验证**：本轮改动的 NAS / 云线上运行与真实云账号登录/同步；原因：发布脚本要求 `personal/nas` 或 `public/cloud` 分支且工作区干净，当前在 `main` 且有未提交改动，同时工作区存在并发提交，未执行提交、切分支或线上部署。归档补充记录 `依赖分层解耦验证补充-20261225.md`。
+
 ## 侧栏题库名溢出修复（2026-12-25）
 
 - 定位：截图中红框圈住的是侧栏顶部品牌区 `.brand`，含字标、标题 `.brand-title`「题斋」与副标题 `.brand-sub`（当前题库名「嵌入式与接口技术 期末A卷（考纲逐题 26题）」）。线上原样实测（Chromium 148，视口 2560×1300）：`.sidebar` 宽 216px、右边界 x=216，`.brand` 位于 x=12、宽 191px、右边界 x=203；但其文本列宽 243.27px、右边界 x=297.27，超出侧栏右边框约 81px，`.sidebar.scrollWidth=297 > clientWidth=215`，题库名直接伸进右侧正文区。
