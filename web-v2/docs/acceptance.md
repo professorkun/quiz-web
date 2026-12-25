@@ -91,3 +91,14 @@
 - 停机时长：`systemctl --user restart` 到 `/api/health` 恢复 200 实测 1091ms（整次 restart 墙钟 1157ms），进程由 233629 换成 238507；重启后局域网与 Tailscale 访问地址均返回 200（个人环境地址按隔离规则不入公开仓库）
 - 数据未受影响：`git ls-files deploy/data` 计数 0（数据目录不入库），演练不触碰 `backups/` 中的数据库快照；学习记录键（`attempt:sqlserver:*`、`progress:sqlserver:*`）在回滚与复原后仍在
 - 未验证项：无。本次是实际执行的演练，不是纸面推演；代价是线上 8899 两次重启，合计约 2.3 秒中断。
+
+## 侧栏题库名溢出修复（2026-12-25）
+
+- 定位：截图中红框圈住的是侧栏顶部品牌区 `.brand`，含字标、标题 `.brand-title`「题斋」与副标题 `.brand-sub`（当前题库名「嵌入式与接口技术 期末A卷（考纲逐题 26题）」）。线上原样实测（Chromium 148，视口 2560×1300）：`.sidebar` 宽 216px、右边界 x=216，`.brand` 位于 x=12、宽 191px、右边界 x=203；但其文本列宽 243.27px、右边界 x=297.27，超出侧栏右边框约 81px，`.sidebar.scrollWidth=297 > clientWidth=215`，题库名直接伸进右侧正文区。
+- 根因：`.brand` 是横向 flex，包裹标题与副标题的文本列是 flex 子项，默认 `min-width:auto`，最小宽度取不换行题库名的完整宽度（约 243px），无法收缩到可用列宽（216 − 24 内边距 − 1 边框 − 34 字标 − 8 间距 = 149px）。`.brand-sub` 本身已声明 `overflow:hidden; text-overflow:ellipsis; white-space:nowrap`，但元素自身被文本列撑到 243px，省略号没有可触发的空间，于是整行溢出。
+- 改动：仅 `web-v2/apps/web/src/styles.css` 在 `.brand` 规则后新增 5 行（1 行说明注释 + `.brand > div { min-width: 0; }`）。让文本列允许收缩到剩余宽度，继续沿用 `.brand-sub` 现有的单行省略号样式；未改 JSX 文案、字体、字号、配色、侧栏宽度或其他布局，未引入依赖。
+- 验证：
+  - `cd web-v2 && pnpm verify`：**exit 0**。`check:boundaries` / `check:extension` / `check:tokens` 通过，构建通过；各包测试全过：core 23 文件 / 221 用例、platform/web 2 / 33、data 7 / 48、apps/web 27 / 174，合计 59 文件 / 476 用例（本次改动只涉及 CSS，未增删用例）。
+  - `pnpm build:nas`：**exit 0**；产物 `apps/web/dist-nas/assets/index-hMAB3SgU.css` 含压缩后的 `.brand>div{min-width:0}`。用本地静态服务托管该产物、`/api` 仅以只读 GET 镜像线上数据做预览（未改线上），Chromium 148 在 `/#/banks` 实测：`.sidebar` 216px，`scrollWidth=clientWidth=215`；`.brand` x=12、宽 191、右边界 203、`scrollWidth=191`；文本列 x=54、宽 149、右边界 203、`min-width:0px`；`.brand-title` 仍为 x=54、y=16、宽 149，字号 15px、颜色 `rgb(27, 26, 23)`；`.brand-sub` 为 x=54、y=35.5、宽 149、右边界 203，`clientWidth=149 < scrollWidth=243`，`overflow:hidden`、`text-overflow:ellipsis`、`white-space:nowrap` 保持，字号 12px、颜色 `rgb(114, 109, 98)` 不变，DOM 中仍是完整原文案；`.navitem.on` 仍为 x=12、y=112.3、宽 191、高 40，`.sidebar-foot` 仍为 x=12、y=1252.2、宽 191，与修复前一致；文档 `scrollWidth=clientWidth=2560`，无横向滚动。截图见 `docs/evidence/sidebar-brand-overflow-before.png`（线上原样）与 `docs/evidence/sidebar-brand-overflow-after.png`（本地构建产物）。
+  - 响应式复查（同一构建产物，Chromium 148）：1440 / 1366 / 1280 宽时副标题宽 149、右边界 203；1279 / 1024 宽时侧栏 200px，副标题宽 133、右边界 187；1023 / 861 宽时切为 72px 图标栏，标题与副标题按原规则 `display:none`；860 宽时侧栏整体隐藏。各宽度下侧栏 `scrollWidth=clientWidth`（215 / 199 / 71 / 0），`.brand` 不超出侧栏，相邻导航与底部进度均未错位，页面无横向溢出。
+- 未验证项：本轮未部署到生产 NAS，线上 8899 仍是旧产物；未做真机与其他浏览器视觉回归（仅 Chromium 148），未单独截图暗色模式（改动只涉及宽度收缩，不涉及颜色规则）。
